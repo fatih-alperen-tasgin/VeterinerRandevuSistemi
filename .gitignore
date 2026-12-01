@@ -433,3 +433,7 @@ obj/
 appsettings.Development.json
 appsettings.Secrets.json
 .env
+VeterinerRandevu.db
+*.db
+*.db-shm
+*.db-wal

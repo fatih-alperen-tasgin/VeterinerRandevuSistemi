@@ -52,6 +52,7 @@ public class VeritabaniBaglami : IdentityDbContext<IdentityUser>
 
         modelOlusturucu.Entity<VeterinerHekim>(varlik =>
         {
+            varlik.Property(v => v.KullaniciId).HasMaxLength(450);
             varlik.Property(v => v.AdSoyad).IsRequired().HasMaxLength(120);
             varlik.Property(v => v.UzmanlikAlani).IsRequired().HasMaxLength(120);
             varlik.Property(v => v.CalismaBaslangic).HasColumnType("time");
@@ -61,6 +62,8 @@ public class VeritabaniBaglami : IdentityDbContext<IdentityUser>
                 .WithMany(k => k.Hekimler)
                 .HasForeignKey(v => v.KlinikId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            varlik.HasIndex(v => v.KullaniciId);
         });
 
         modelOlusturucu.Entity<EvcilHayvan>(varlik =>

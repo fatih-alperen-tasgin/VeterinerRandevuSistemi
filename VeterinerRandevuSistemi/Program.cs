@@ -1,46 +1,77 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using VeterinerRandevuSistemi.Data;
+using VeterinerRandevuSistemi.Servisler;
 
-var builder = WebApplication.CreateBuilder(args);
+WebApplicationBuilder olusturucu = WebApplication.CreateBuilder(args);
 
-var yapilandirmaBaglantisi = builder.Configuration.GetConnectionString("VarsayilanBaglanti");
-var baglantiDizesi = string.IsNullOrWhiteSpace(yapilandirmaBaglantisi)
-    ? "Data Source=VeterinerRandevu.db"
-    : yapilandirmaBaglantisi.Trim();
+string? baglantiDizesi = olusturucu.Configuration.GetConnectionString("VarsayilanBaglanti");
+if (string.IsNullOrWhiteSpace(baglantiDizesi))
+{
+    throw new InvalidOperationException("appsettings.json icinde 'VarsayilanBaglanti' baglanti dizesi tanimli degil.");
+}
 
-builder.Services.AddDbContext<VeritabaniBaglami>(secenekler =>
-    secenekler.UseSqlite(baglantiDizesi));
+olusturucu.Services.AddDbContext<VeritabaniBaglami>(secenekler =>
+    secenekler.UseSqlite(baglantiDizesi.Trim()));
 
-builder.Services.AddIdentity<IdentityUser, IdentityRole>()
+olusturucu.Services
+    .AddIdentity<IdentityUser, IdentityRole>(secenekler =>
+    {
+        // Odev gereksinimi olan "sau" parolasinin olusturulabilmesi icin
+        // parola kurallari gevsetilmistir. Canli ortamda guclu parola zorunlu tutulmalidir.
+        secenekler.Password.RequireDigit = false;
+        secenekler.Password.RequireLowercase = false;
+        secenekler.Password.RequireUppercase = false;
+        secenekler.Password.RequireNonAlphanumeric = false;
+        secenekler.Password.RequiredLength = 3;
+
+        secenekler.User.RequireUniqueEmail = true;
+    })
     .AddEntityFrameworkStores<VeritabaniBaglami>()
     .AddDefaultTokenProviders();
 
-// Add services to the container.
-builder.Services.AddControllersWithViews();
-
-var app = builder.Build();
-
-// Configure the HTTP request pipeline.
-if (!app.Environment.IsDevelopment())
+olusturucu.Services.ConfigureApplicationCookie(secenekler =>
 {
-    app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
-    app.UseHsts();
+    secenekler.LoginPath = "/Hesap/Giris";
+    secenekler.AccessDeniedPath = "/Hesap/YetkisizErisim";
+});
+
+olusturucu.Services.AddScoped<IKlinikServisi, KlinikServisi>();
+olusturucu.Services.AddScoped<IHizmetServisi, HizmetServisi>();
+olusturucu.Services.AddScoped<IVeterinerHekimServisi, VeterinerHekimServisi>();
+olusturucu.Services.AddScoped<IEvcilHayvanServisi, EvcilHayvanServisi>();
+olusturucu.Services.AddScoped<IAsiKaydiServisi, AsiKaydiServisi>();
+olusturucu.Services.AddScoped<IRandevuServisi, RandevuServisi>();
+
+olusturucu.Services.AddControllersWithViews();
+
+WebApplication uygulama = olusturucu.Build();
+
+ILogger baslangicGunlukleyici = uygulama.Services
+    .GetRequiredService<ILoggerFactory>()
+    .CreateLogger("Baslangic");
+
+await VeriBaslatici.BaslatAsync(uygulama.Services, uygulama.Configuration, baslangicGunlukleyici);
+
+if (!uygulama.Environment.IsDevelopment())
+{
+    uygulama.UseExceptionHandler("/Home/Error");
+    uygulama.UseHsts();
 }
 
-app.UseHttpsRedirection();
-app.UseRouting();
+uygulama.UseHttpsRedirection();
+uygulama.UseStaticFiles();
 
-app.UseAuthentication();
-app.UseAuthorization();
+uygulama.UseRouting();
 
-app.MapStaticAssets();
+uygulama.UseAuthentication();
+uygulama.UseAuthorization();
 
-app.MapControllerRoute(
+uygulama.MapStaticAssets();
+
+uygulama.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
-
-app.Run();
+uygulama.Run();

@@ -417,6 +417,10 @@ namespace VeterinerRandevuSistemi.Migrations
                     b.Property<int>("KlinikId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("KullaniciId")
+                        .HasMaxLength(450)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("UzmanlikAlani")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -425,6 +429,8 @@ namespace VeterinerRandevuSistemi.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("KlinikId");
+
+                    b.HasIndex("KullaniciId");
 
                     b.ToTable("VeterinerHekimler");
                 });

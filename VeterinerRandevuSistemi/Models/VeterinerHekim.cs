@@ -10,6 +10,9 @@ public class VeterinerHekim
 
     public Klinik? Klinik { get; set; }
 
+    [StringLength(450)]
+    public string? KullaniciId { get; set; }
+
     [Required(ErrorMessage = "Ad soyad zorunludur.")]
     [StringLength(120, ErrorMessage = "Ad soyad en fazla 120 karakter olabilir.")]
     public string AdSoyad { get; set; } = string.Empty;

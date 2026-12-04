@@ -1,8 +1,100 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Ana Sayfa";
+    bool girisYapildiMi = User.Identity?.IsAuthenticated == true;
+    bool yoneticiMi = girisYapildiMi && User.IsInRole(VeriBaslatici.RolAdmin);
+    bool veterinerMi = girisYapildiMi && User.IsInRole(VeriBaslatici.RolVeteriner);
+    bool uyeMi = girisYapildiMi && User.IsInRole(VeriBaslatici.RolUye);
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<section class="p-4 p-md-5 mb-4 bg-light rounded-3 border shadow-sm">
+    <div class="container-fluid py-2">
+        <span class="badge bg-primary mb-2">Veteriner Kliniği Yönetim Platformu</span>
+        <h1 class="display-6 fw-bold mb-3">Veteriner Randevu ve Hasta Takip Sistemi</h1>
+        <p class="col-lg-9 fs-5 text-muted mb-4">
+            Evcil dostlarınızın muayene, aşı ve bakım süreçlerini tek yerden yönetin.
+            Uygun veteriner hekim saatlerini anında görün, çakışmasız randevu oluşturun ve aşı takvimini düzenli takip edin.
+        </p>
+
+        @if (!girisYapildiMi)
+        {
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-controller="Hesap" asp-action="Giris" class="btn btn-primary btn-lg px-4">Giriş Yap</a>
+                <a asp-controller="Hesap" asp-action="Kayit" class="btn btn-outline-success btn-lg px-4">Üye Ol</a>
+            </div>
+        }
+        else
+        {
+            <div class="alert alert-light border d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-0">
+                <div>
+                    <div class="fw-semibold">Hoş geldiniz, @User.Identity?.Name</div>
+                    <div class="text-muted small">
+                        @if (yoneticiMi)
+                        {
+                            <span>Yönetici hesabıyla klinik, hizmet, hekim ve randevu işlemlerini yönetebilirsiniz.</span>
+                        }
+                        else if (veterinerMi)
+                        {
+                            <span>Veteriner hekim hesabıyla size atanan randevuları onaylayabilir ve muayene notu girebilirsiniz.</span>
+                        }
+                        else if (uyeMi)
+                        {
+                            <span>Üye hesabıyla evcil hayvanlarınızı ekleyebilir, aşı kayıtlarını inceleyebilir ve randevu alabilirsiniz.</span>
+                        }
+                    </div>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    @if (yoneticiMi)
+                    {
+                        <a asp-controller="Klinik" asp-action="Index" class="btn btn-primary">Klinikleri Yönet</a>
+                        <a asp-controller="Randevu" asp-action="Index" class="btn btn-outline-primary">Randevular</a>
+                    }
+                    else if (veterinerMi)
+                    {
+                        <a asp-controller="Randevu" asp-action="Index" class="btn btn-primary">Randevularım</a>
+                        <a asp-controller="AsiKaydi" asp-action="Index" class="btn btn-outline-primary">Aşı Kayıtları</a>
+                    }
+                    else if (uyeMi)
+                    {
+                        <a asp-controller="EvcilHayvan" asp-action="Index" class="btn btn-primary">Evcil Hayvanlarım</a>
+                        <a asp-controller="Randevu" asp-action="Index" class="btn btn-outline-success">Randevularım</a>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+</section>
+
+<div class="row g-4">
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm border-0">
+            <div class="card-body p-4">
+                <h2 class="h5 card-title fw-bold text-primary">Klinik ve Hizmetler</h2>
+                <p class="card-text text-muted mb-0">
+                    Klinik çalışma saatlerini, sunulan veterinerlik hizmetlerinin süre ve ücret bilgilerini şeffaf biçimde inceleyin.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm border-0">
+            <div class="card-body p-4">
+                <h2 class="h5 card-title fw-bold text-success">Evcil Hayvan ve Aşı Takibi</h2>
+                <p class="card-text text-muted mb-0">
+                    Birden fazla evcil hayvan profili oluşturun; yapılan aşıları, sonraki doz tarihlerini ve hekim muayene notlarını güvenle saklayın.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="card h-100 shadow-sm border-0">
+            <div class="card-body p-4">
+                <h2 class="h5 card-title fw-bold text-info">Çakışmasız Randevu Planlama</h2>
+                <p class="card-text text-muted mb-0">
+                    Hekimlerin çalışma saatlerine ve hizmet süresine göre uygun zaman dilimlerini seçin, onay sürecini anlık olarak izleyin.
+                </p>
+            </div>
+        </div>
+    </div>
 </div>

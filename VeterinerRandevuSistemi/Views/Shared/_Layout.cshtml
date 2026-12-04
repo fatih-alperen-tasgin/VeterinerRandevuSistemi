@@ -1,9 +1,29 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+﻿@{
+    bool girisYapildiMi = User.Identity?.IsAuthenticated == true;
+    bool yoneticiMi = girisYapildiMi && User.IsInRole(VeriBaslatici.RolAdmin);
+    bool veterinerMi = girisYapildiMi && User.IsInRole(VeriBaslatici.RolVeteriner);
+    bool uyeMi = girisYapildiMi && User.IsInRole(VeriBaslatici.RolUye);
+
+    string rolEtiketi = yoneticiMi
+        ? "Yönetici"
+        : veterinerMi
+            ? "Veteriner"
+            : uyeMi
+                ? "Üye"
+                : "Kullanıcı";
+
+    string rolRozetSinifi = yoneticiMi
+        ? "bg-danger"
+        : veterinerMi
+            ? "bg-info text-dark"
+            : "bg-success";
+}
+<!DOCTYPE html>
+<html lang="tr">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - VeterinerRandevuSistemi</title>
+    <title>@ViewData["Title"] - Veteriner Randevu Sistemi</title>
     <script type="importmap"></script>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
@@ -11,37 +31,144 @@
 </head>
 <body>
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
-            <div class="container-fluid">
-                <a class="navbar-brand" asp-area="" asp-controller="Home" asp-action="Index">VeterinerRandevuSistemi</a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
-                        aria-expanded="false" aria-label="Toggle navigation">
+        <nav class="navbar navbar-expand-lg navbar-dark bg-primary border-bottom shadow-sm mb-3">
+            <div class="container">
+                <a class="navbar-brand fw-bold" asp-area="" asp-controller="Home" asp-action="Index">
+                    Veteriner Randevu Sistemi
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#anaMenu"
+                        aria-controls="anaMenu" aria-expanded="false" aria-label="Menüyü aç/kapat">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
-                    <ul class="navbar-nav flex-grow-1">
+                <div class="navbar-collapse collapse" id="anaMenu">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Ana Sayfa</a>
                         </li>
-                        <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
-                        </li>
+
+                        @if (yoneticiMi)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Klinik" asp-action="Index">Klinikler</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Hizmet" asp-action="Index">Hizmetler</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="VeterinerHekim" asp-action="Index">Veteriner Hekimler</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="EvcilHayvan" asp-action="Index">Evcil Hayvanlar</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="AsiKaydi" asp-action="Index">Aşı Kayıtları</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Randevu" asp-action="Index">Randevular</a>
+                            </li>
+                        }
+                        else if (veterinerMi)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Randevu" asp-action="Index">Randevularım</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="AsiKaydi" asp-action="Index">Aşı Kayıtları</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Hizmet" asp-action="Index">Hizmetler</a>
+                            </li>
+                        }
+                        else if (uyeMi)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="EvcilHayvan" asp-action="Index">Evcil Hayvanlarım</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="AsiKaydi" asp-action="Index">Aşı Takvimi</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="Randevu" asp-action="Index">Randevularım</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link" asp-controller="VeterinerHekim" asp-action="Index">Hekimlerimiz</a>
+                            </li>
+                        }
+                    </ul>
+
+                    <ul class="navbar-nav align-items-lg-center gap-2">
+                        @if (girisYapildiMi)
+                        {
+                            <li class="nav-item d-flex align-items-center gap-2 text-white">
+                                <span class="badge @rolRozetSinifi">@rolEtiketi</span>
+                                <span class="small">@User.Identity?.Name</span>
+                            </li>
+                            <li class="nav-item">
+                                <form asp-controller="Hesap" asp-action="Cikis" method="post" asp-antiforgery="true" class="d-inline">
+                                    <button type="submit" class="btn btn-outline-light btn-sm">Çıkış Yap</button>
+                                </form>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <a class="btn btn-outline-light btn-sm" asp-controller="Hesap" asp-action="Giris">Giriş Yap</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="btn btn-light btn-sm text-primary fw-semibold" asp-controller="Hesap" asp-action="Kayit">Üye Ol</a>
+                            </li>
+                        }
                     </ul>
                 </div>
             </div>
         </nav>
     </header>
+
     <div class="container">
-        <main role="main" class="pb-3">
+        @if (TempData["BasariMesaji"] is string basariMesaji && !string.IsNullOrWhiteSpace(basariMesaji))
+        {
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                @basariMesaji
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+            </div>
+        }
+
+        @if (TempData["HataMesaji"] is string hataMesaji && !string.IsNullOrWhiteSpace(hataMesaji))
+        {
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                @hataMesaji
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+            </div>
+        }
+
+        @if (TempData["UyariMesaji"] is string uyariMesaji && !string.IsNullOrWhiteSpace(uyariMesaji))
+        {
+            <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                @uyariMesaji
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+            </div>
+        }
+
+        @if (TempData["BilgiMesaji"] is string bilgiMesaji && !string.IsNullOrWhiteSpace(bilgiMesaji))
+        {
+            <div class="alert alert-info alert-dismissible fade show" role="alert">
+                @bilgiMesaji
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+            </div>
+        }
+
+        <main role="main" class="pb-4">
             @RenderBody()
         </main>
     </div>
 
     <footer class="border-top footer text-muted">
-        <div class="container">
-            &copy; 2026 - VeterinerRandevuSistemi - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+        <div class="container d-flex justify-content-between align-items-center flex-wrap py-2">
+            <span>&copy; 2026 - Veteriner Kliniği Randevu ve Hasta Takip Sistemi</span>
+            <a asp-area="" asp-controller="Home" asp-action="Privacy" class="text-decoration-none">Gizlilik</a>
         </div>
     </footer>
+
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>

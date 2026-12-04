@@ -1,0 +1,55 @@
+@model GirisViewModel
+@{
+    ViewData["Title"] = "Giriş Yap";
+}
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-primary text-white py-3">
+                <h1 class="h4 mb-0">Hesabınıza Giriş Yapın</h1>
+            </div>
+            <div class="card-body p-4">
+                <form asp-controller="Hesap" asp-action="Giris" method="post" novalidate>
+                    <input type="hidden" asp-for="DonusAdresi" />
+
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Eposta" class="form-label fw-semibold"></label>
+                        <input asp-for="Eposta" class="form-control" autocomplete="username" placeholder="ornek@sakarya.edu.tr" />
+                        <span asp-validation-for="Eposta" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Parola" class="form-label fw-semibold"></label>
+                        <input asp-for="Parola" class="form-control" autocomplete="current-password" placeholder="Parolanızı giriniz" />
+                        <span asp-validation-for="Parola" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-check mb-4">
+                        <input asp-for="BeniHatirla" class="form-check-input" />
+                        <label asp-for="BeniHatirla" class="form-check-label"></label>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary btn-lg">Giriş Yap</button>
+                    </div>
+                </form>
+
+                <hr class="my-4" />
+
+                <p class="text-center text-muted mb-0">
+                    Henüz hesabınız yok mu?
+                    <a asp-controller="Hesap" asp-action="Kayit" asp-route-donusAdresi="@Model.DonusAdresi" class="fw-semibold text-decoration-none">
+                        Üye Ol
+                    </a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

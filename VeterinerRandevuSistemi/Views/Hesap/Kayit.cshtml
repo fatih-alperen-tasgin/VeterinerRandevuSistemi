@@ -1,0 +1,60 @@
+@model KayitViewModel
+@{
+    ViewData["Title"] = "Üye Ol";
+}
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-success text-white py-3">
+                <h1 class="h4 mb-0">Yeni Üye Kaydı</h1>
+            </div>
+            <div class="card-body p-4">
+                <p class="text-muted small mb-3">
+                    Hayvan sahibi olarak üye olun; evcil hayvanlarınızı kaydedin, aşı takvimlerini izleyin ve çevrimiçi randevu alın.
+                </p>
+
+                <form asp-controller="Hesap" asp-action="Kayit" method="post" novalidate>
+                    <input type="hidden" asp-for="DonusAdresi" />
+
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Eposta" class="form-label fw-semibold"></label>
+                        <input asp-for="Eposta" class="form-control" autocomplete="username" placeholder="ornek@eposta.com" />
+                        <span asp-validation-for="Eposta" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Parola" class="form-label fw-semibold"></label>
+                        <input asp-for="Parola" class="form-control" autocomplete="new-password" placeholder="En az 6 karakter" />
+                        <span asp-validation-for="Parola" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="ParolaTekrar" class="form-label fw-semibold"></label>
+                        <input asp-for="ParolaTekrar" class="form-control" autocomplete="new-password" placeholder="Parolanızı tekrar giriniz" />
+                        <span asp-validation-for="ParolaTekrar" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-success btn-lg">Üye Ol</button>
+                    </div>
+                </form>
+
+                <hr class="my-4" />
+
+                <p class="text-center text-muted mb-0">
+                    Zaten bir hesabınız var mı?
+                    <a asp-controller="Hesap" asp-action="Giris" asp-route-donusAdresi="@Model.DonusAdresi" class="fw-semibold text-decoration-none">
+                        Giriş Yap
+                    </a>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

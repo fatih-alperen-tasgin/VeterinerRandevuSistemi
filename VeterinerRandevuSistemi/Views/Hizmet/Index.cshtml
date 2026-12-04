@@ -1,0 +1,74 @@
+@model HizmetListeViewModel
+@{
+    ViewData["Title"] = "Hizmetler";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Hizmet Yönetimi</h1>
+        <p class="text-muted mb-0">Kliniklerde sunulan hizmetleri, süre ve ücret bilgilerini yönetin.</p>
+    </div>
+    <a asp-action="Olustur" class="btn btn-primary">+ Yeni Hizmet Ekle</a>
+</div>
+
+<form asp-action="Index" method="get" class="card shadow-sm border-0 mb-4">
+    <div class="card-body row g-2 align-items-end">
+        <div class="col-md-6 col-lg-4">
+            <label for="klinikId" class="form-label fw-semibold mb-1">Kliniğe Göre Filtrele</label>
+            <select id="klinikId" name="klinikId" class="form-select" asp-items="Model.Klinikler">
+                <option value="">Tüm Klinikler</option>
+            </select>
+        </div>
+        <div class="col-auto">
+            <button type="submit" class="btn btn-outline-primary">Filtrele</button>
+            @if (Model.SeciliKlinikId.HasValue)
+            {
+                <a asp-action="Index" class="btn btn-outline-secondary ms-1">Temizle</a>
+            }
+        </div>
+    </div>
+</form>
+
+@if (Model.Hizmetler == null || Model.Hizmetler.Count == 0)
+{
+    <div class="alert alert-info">
+        Seçili kritere uygun hizmet kaydı bulunamadı.
+    </div>
+}
+else
+{
+    <div class="card shadow-sm border-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Hizmet Adı</th>
+                        <th>Bağlı Klinik</th>
+                        <th>Süre</th>
+                        <th>Ücret</th>
+                        <th>Açıklama</th>
+                        <th class="text-end">İşlemler</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (Hizmet hizmet in Model.Hizmetler)
+                    {
+                        <tr>
+                            <td class="fw-semibold">@hizmet.Ad</td>
+                            <td>@(hizmet.Klinik?.Ad ?? "-")</td>
+                            <td>
+                                <span class="badge bg-light text-dark border">@hizmet.SureDakika dk</span>
+                            </td>
+                            <td class="fw-semibold">@hizmet.Ucret.ToString("N2") TL</td>
+                            <td class="text-muted small">@(string.IsNullOrWhiteSpace(hizmet.Aciklama) ? "-" : hizmet.Aciklama)</td>
+                            <td class="text-end text-nowrap">
+                                <a asp-action="Duzenle" asp-route-id="@hizmet.Id" class="btn btn-sm btn-outline-primary">Düzenle</a>
+                                <a asp-action="Sil" asp-route-id="@hizmet.Id" class="btn btn-sm btn-outline-danger ms-1">Sil</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

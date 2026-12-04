@@ -1,0 +1,42 @@
+@model Hizmet
+@{
+    ViewData["Title"] = "Hizmet Sil";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card border-danger shadow-sm">
+            <div class="card-header bg-danger text-white py-3">
+                <h1 class="h5 mb-0">Hizmet Silme Onayı</h1>
+            </div>
+            <div class="card-body p-4">
+                <p class="mb-3">
+                    Aşağıdaki hizmeti kalıcı olarak silmek istediğinizden emin misiniz?
+                    Bu hizmete bağlı randevu kaydı varsa silme işlemi engellenecektir.
+                </p>
+
+                <dl class="row mb-4">
+                    <dt class="col-sm-4">Hizmet Adı</dt>
+                    <dd class="col-sm-8 fw-semibold">@Model.Ad</dd>
+
+                    <dt class="col-sm-4">Bağlı Klinik</dt>
+                    <dd class="col-sm-8">@(Model.Klinik?.Ad ?? "-")</dd>
+
+                    <dt class="col-sm-4">Süre</dt>
+                    <dd class="col-sm-8">@Model.SureDakika dakika</dd>
+
+                    <dt class="col-sm-4">Ücret</dt>
+                    <dd class="col-sm-8">@Model.Ucret.ToString("N2") TL</dd>
+
+                    <dt class="col-sm-4">Açıklama</dt>
+                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Aciklama) ? "-" : Model.Aciklama)</dd>
+                </dl>
+
+                <form asp-action="Sil" asp-route-id="@Model.Id" method="post" class="d-flex justify-content-end gap-2">
+                    <a asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
+                    <button type="submit" class="btn btn-danger">Evet, Hizmeti Sil</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

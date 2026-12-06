@@ -35,4 +35,20 @@ public class Randevu
 
     [StringLength(1000, ErrorMessage = "Muayene notu en fazla 1000 karakter olabilir.")]
     public string? MuayeneNotu { get; set; }
+
+    public int? TalepEdilenHizmetId { get; set; }
+
+    public Hizmet? TalepEdilenHizmet { get; set; }
+
+    public int? TalepEdilenVeterinerHekimId { get; set; }
+
+    public VeterinerHekim? TalepEdilenVeterinerHekim { get; set; }
+
+    public DateTime? TalepEdilenBaslangicZamani { get; set; }
+
+    [StringLength(500, ErrorMessage = "Degisiklik talebi aciklamasi en fazla 500 karakter olabilir.")]
+    public string? DegisiklikTalepAciklamasi { get; set; }
+
+    [StringLength(30, ErrorMessage = "Degisiklik talep durumu en fazla 30 karakter olabilir.")]
+    public string? DegisiklikTalepDurumu { get; set; }
 }

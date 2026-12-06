@@ -357,6 +357,14 @@ namespace VeterinerRandevuSistemi.Migrations
                     b.Property<DateTime>("BitisZamani")
                         .HasColumnType("datetime");
 
+                    b.Property<string>("DegisiklikTalepAciklamasi")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("DegisiklikTalepDurumu")
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Durum")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -377,6 +385,15 @@ namespace VeterinerRandevuSistemi.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("TalepEdilenBaslangicZamani")
+                        .HasColumnType("datetime");
+
+                    b.Property<int?>("TalepEdilenHizmetId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("TalepEdilenVeterinerHekimId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("Ucret")
                         .HasPrecision(10, 2)
                         .HasColumnType("TEXT");
@@ -386,11 +403,17 @@ namespace VeterinerRandevuSistemi.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DegisiklikTalepDurumu");
+
                     b.HasIndex("EvcilHayvanId");
 
                     b.HasIndex("HizmetId");
 
                     b.HasIndex("KlinikId");
+
+                    b.HasIndex("TalepEdilenHizmetId");
+
+                    b.HasIndex("TalepEdilenVeterinerHekimId");
 
                     b.HasIndex("VeterinerHekimId", "BaslangicZamani");
 
@@ -528,6 +551,16 @@ namespace VeterinerRandevuSistemi.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("VeterinerRandevuSistemi.Models.Hizmet", "TalepEdilenHizmet")
+                        .WithMany()
+                        .HasForeignKey("TalepEdilenHizmetId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("VeterinerRandevuSistemi.Models.VeterinerHekim", "TalepEdilenVeterinerHekim")
+                        .WithMany()
+                        .HasForeignKey("TalepEdilenVeterinerHekimId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("VeterinerRandevuSistemi.Models.VeterinerHekim", "VeterinerHekim")
                         .WithMany("Randevular")
                         .HasForeignKey("VeterinerHekimId")
@@ -539,6 +572,10 @@ namespace VeterinerRandevuSistemi.Migrations
                     b.Navigation("Hizmet");
 
                     b.Navigation("Klinik");
+
+                    b.Navigation("TalepEdilenHizmet");
+
+                    b.Navigation("TalepEdilenVeterinerHekim");
 
                     b.Navigation("VeterinerHekim");
                 });

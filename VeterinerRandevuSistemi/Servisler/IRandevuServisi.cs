@@ -14,6 +14,28 @@ public interface IRandevuServisi
         DateTime randevuTarihi,
         string kullaniciId,
         bool yoneticiMi = false);
+    Task<ServisSonucu<Randevu>> BekleyenRandevuDuzenleAsync(
+        int randevuId,
+        int evcilHayvanId,
+        int hizmetId,
+        int veterinerHekimId,
+        DateTime randevuTarihi,
+        string kullaniciId);
+    Task<ServisSonucu<Randevu>> DegisiklikTalebiOlusturAsync(
+        int randevuId,
+        int talepEdilenHizmetId,
+        int talepEdilenVeterinerHekimId,
+        DateTime talepEdilenBaslangicZamani,
+        string degisiklikTalepAciklamasi,
+        string kullaniciId);
+    Task<ServisSonucu<Randevu>> DegisiklikTalebiniOnaylaAsync(
+        int randevuId,
+        string kullaniciId,
+        bool yoneticiMi = false);
+    Task<ServisSonucu<Randevu>> DegisiklikTalebiniReddetAsync(
+        int randevuId,
+        string kullaniciId,
+        bool yoneticiMi = false);
     Task<ServisSonucu<Randevu>> DurumGuncelleAsync(
         int randevuId,
         string yeniDurum,

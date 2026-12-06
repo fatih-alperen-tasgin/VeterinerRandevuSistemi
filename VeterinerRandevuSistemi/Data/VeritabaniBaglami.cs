@@ -99,6 +99,9 @@ public class VeritabaniBaglami : IdentityDbContext<IdentityUser>
             varlik.Property(r => r.Ucret).HasPrecision(10, 2);
             varlik.Property(r => r.Durum).IsRequired().HasMaxLength(30).HasDefaultValue("Bekliyor");
             varlik.Property(r => r.MuayeneNotu).HasMaxLength(1000);
+            varlik.Property(r => r.TalepEdilenBaslangicZamani).HasColumnType("datetime");
+            varlik.Property(r => r.DegisiklikTalepAciklamasi).HasMaxLength(500);
+            varlik.Property(r => r.DegisiklikTalepDurumu).HasMaxLength(30);
 
             varlik.HasOne(r => r.Klinik)
                 .WithMany()
@@ -115,12 +118,23 @@ public class VeritabaniBaglami : IdentityDbContext<IdentityUser>
                 .HasForeignKey(r => r.VeterinerHekimId)
                 .OnDelete(DeleteBehavior.Restrict);
 
+            varlik.HasOne(r => r.TalepEdilenHizmet)
+                .WithMany()
+                .HasForeignKey(r => r.TalepEdilenHizmetId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            varlik.HasOne(r => r.TalepEdilenVeterinerHekim)
+                .WithMany()
+                .HasForeignKey(r => r.TalepEdilenVeterinerHekimId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             varlik.HasOne(r => r.EvcilHayvan)
                 .WithMany(e => e.Randevular)
                 .HasForeignKey(r => r.EvcilHayvanId)
                 .OnDelete(DeleteBehavior.Cascade);
 
             varlik.HasIndex(r => new { r.VeterinerHekimId, r.BaslangicZamani });
+            varlik.HasIndex(r => r.DegisiklikTalepDurumu);
         });
     }
 }

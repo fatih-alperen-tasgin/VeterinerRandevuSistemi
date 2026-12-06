@@ -1,0 +1,53 @@
+@model AsiKaydiListeSatiriViewModel
+@{
+    ViewData["Title"] = "Aşı Kaydı Sil";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-7">
+        <div class="card border-danger shadow-sm">
+            <div class="card-header bg-danger text-white py-3">
+                <h1 class="h5 mb-0">Aşı Kaydı Silme Onayı</h1>
+            </div>
+            <div class="card-body p-4">
+                <p class="mb-3">
+                    Aşağıdaki aşı kaydını kalıcı olarak silmek istediğinizden emin misiniz?
+                </p>
+
+                <dl class="row mb-4">
+                    <dt class="col-sm-4">Evcil Hayvan</dt>
+                    <dd class="col-sm-8 fw-semibold">@Model.EvcilHayvanAd (@Model.EvcilHayvanTurIrk)</dd>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.SahipKisaKodu))
+                    {
+                        <dt class="col-sm-4">Sahip Kodu</dt>
+                        <dd class="col-sm-8">@Model.SahipKisaKodu</dd>
+                    }
+
+                    <dt class="col-sm-4">Aşı Adı</dt>
+                    <dd class="col-sm-8 fw-semibold">@Model.AsiAdi</dd>
+
+                    <dt class="col-sm-4">Yapılma Tarihi</dt>
+                    <dd class="col-sm-8">@Model.YapilmaTarihi.ToString("dd.MM.yyyy")</dd>
+
+                    <dt class="col-sm-4">Sonraki Doz</dt>
+                    <dd class="col-sm-8">
+                        <span class="badge @Model.DozDurumRozetSinifi">@Model.DozDurumEtiketi</span>
+                        @if (Model.SonrakiDozTarihi.HasValue)
+                        {
+                            <span class="ms-2 text-muted small">@Model.SonrakiDozTarihi.Value.ToString("dd.MM.yyyy")</span>
+                        }
+                    </dd>
+
+                    <dt class="col-sm-4">Notlar</dt>
+                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(Model.Notlar) ? "-" : Model.Notlar)</dd>
+                </dl>
+
+                <form asp-action="Sil" asp-route-id="@Model.Id" method="post" class="d-flex justify-content-end gap-2">
+                    <a asp-action="Index" asp-route-evcilHayvanId="@Model.EvcilHayvanId" class="btn btn-outline-secondary">Vazgeç</a>
+                    <button type="submit" class="btn btn-danger">Evet, Aşı Kaydını Sil</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,135 @@
+@model AsiKaydiListeViewModel
+@{
+    ViewData["Title"] = Model.YoneticiMi ? "Aşı Kayıtları" : "Aşı Takvimi";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 mb-1">@(Model.YoneticiMi ? "Aşı Kayıtları Yönetimi" : "Aşı Takvimim")</h1>
+        <p class="text-muted mb-0">
+            @if (!string.IsNullOrWhiteSpace(Model.SeciliEvcilHayvanBaslik))
+            {
+                <span>Filtrelenen evcil hayvan: <strong>@Model.SeciliEvcilHayvanBaslik</strong></span>
+            }
+            else if (Model.YoneticiMi)
+            {
+                <span>Sistemdeki tüm evcil hayvanların aşı kayıtlarını ve sonraki doz durumlarını yönetin.</span>
+            }
+            else
+            {
+                <span>Evcil hayvanlarınızın yapılan aşılarını ve yaklaşan doz tarihlerini takip edin.</span>
+            }
+        </p>
+    </div>
+
+    <div class="d-flex gap-2">
+        @if (!Model.YoneticiMi)
+        {
+            <a asp-controller="EvcilHayvan" asp-action="Liste" class="btn btn-outline-secondary">Evcil Hayvanlarım</a>
+        }
+        @if (Model.EvcilHayvanVarMi)
+        {
+            <a asp-action="Olustur" asp-route-evcilHayvanId="@Model.SeciliEvcilHayvanId" class="btn btn-primary">
+                + Yeni Aşı Kaydı Ekle
+            </a>
+        }
+    </div>
+</div>
+
+@if (!Model.EvcilHayvanVarMi)
+{
+    <div class="alert alert-info d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <span>
+            @(Model.YoneticiMi
+                ? "Sistemde henüz kayıtlı evcil hayvan bulunmadığı için aşı kaydı görüntülenemiyor."
+                : "Aşı kaydı ekleyebilmek için önce en az bir evcil hayvan kaydı oluşturmalısınız.")
+        </span>
+        @if (!Model.YoneticiMi)
+        {
+            <a asp-controller="EvcilHayvan" asp-action="Olustur" class="btn btn-sm btn-primary">Evcil Hayvan Ekle</a>
+        }
+    </div>
+}
+else
+{
+    <form asp-action="Index" method="get" class="card shadow-sm border-0 mb-4">
+        <div class="card-body row g-2 align-items-end">
+            <div class="col-md-7 col-lg-5">
+                <label for="evcilHayvanId" class="form-label fw-semibold mb-1">Evcil Hayvana Göre Filtrele</label>
+                <select id="evcilHayvanId" name="evcilHayvanId" class="form-select" asp-items="Model.EvcilHayvanlar">
+                    <option value="">Tüm Evcil Hayvanlar</option>
+                </select>
+            </div>
+            <div class="col-auto">
+                <button type="submit" class="btn btn-outline-primary">Filtrele</button>
+                @if (Model.SeciliEvcilHayvanId.HasValue)
+                {
+                    <a asp-action="Index" class="btn btn-outline-secondary ms-1">Temizle</a>
+                }
+            </div>
+        </div>
+    </form>
+
+    @if (Model.AsiKayitlari == null || Model.AsiKayitlari.Count == 0)
+    {
+        <div class="alert alert-info">
+            Seçili kritere uygun aşı kaydı bulunamadı.
+        </div>
+    }
+    else
+    {
+        <div class="card shadow-sm border-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Evcil Hayvan</th>
+                            @if (Model.YoneticiMi)
+                            {
+                                <th>Sahip Kodu</th>
+                            }
+                            <th>Aşı Adı</th>
+                            <th>Yapılma Tarihi</th>
+                            <th>Sonraki Doz</th>
+                            <th>Notlar</th>
+                            <th class="text-end">İşlemler</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (AsiKaydiListeSatiriViewModel kayit in Model.AsiKayitlari)
+                        {
+                            <tr>
+                                <td>
+                                    <div class="fw-semibold">@kayit.EvcilHayvanAd</div>
+                                    <div class="text-muted small">@kayit.EvcilHayvanTurIrk</div>
+                                </td>
+                                @if (Model.YoneticiMi)
+                                {
+                                    <td>
+                                        <span class="badge bg-light text-dark border">@kayit.SahipKisaKodu</span>
+                                    </td>
+                                }
+                                <td class="fw-semibold">@kayit.AsiAdi</td>
+                                <td>@kayit.YapilmaTarihi.ToString("dd.MM.yyyy")</td>
+                                <td>
+                                    <div class="d-flex flex-column align-items-start gap-1">
+                                        <span class="badge @kayit.DozDurumRozetSinifi">@kayit.DozDurumEtiketi</span>
+                                        @if (kayit.SonrakiDozTarihi.HasValue)
+                                        {
+                                            <span class="small text-muted">@kayit.SonrakiDozTarihi.Value.ToString("dd.MM.yyyy")</span>
+                                        }
+                                    </div>
+                                </td>
+                                <td class="text-muted small">@(string.IsNullOrWhiteSpace(kayit.Notlar) ? "-" : kayit.Notlar)</td>
+                                <td class="text-end text-nowrap">
+                                    <a asp-action="Duzenle" asp-route-id="@kayit.Id" class="btn btn-sm btn-outline-primary">Düzenle</a>
+                                    <a asp-action="Sil" asp-route-id="@kayit.Id" class="btn btn-sm btn-outline-danger ms-1">Sil</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+}

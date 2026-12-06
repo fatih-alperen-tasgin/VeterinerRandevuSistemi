@@ -1,0 +1,116 @@
+@model AsiKaydiFormViewModel
+@{
+    ViewData["Title"] = "Yeni Aşı Kaydı Ekle";
+    string bugunStr = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd");
+    string enIleriDozStr = DateOnly.FromDateTime(DateTime.Today).AddYears(20).ToString("yyyy-MM-dd");
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-primary text-white py-3">
+                <h1 class="h5 mb-0">Yeni Aşı Kaydı Oluştur</h1>
+            </div>
+            <div class="card-body p-4">
+                <form asp-action="Olustur" method="post" novalidate id="asiKaydiFormu">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="EvcilHayvanId" class="form-label fw-semibold"></label>
+                        <select asp-for="EvcilHayvanId" asp-items="Model.EvcilHayvanlar" class="form-select">
+                            <option value="">Evcil hayvan seçiniz...</option>
+                        </select>
+                        <span asp-validation-for="EvcilHayvanId" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="AsiAdi" class="form-label fw-semibold"></label>
+                        <input asp-for="AsiAdi" class="form-control" placeholder="Örn: Kuduz Aşısı, Karma Aşı" />
+                        <span asp-validation-for="AsiAdi" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="YapilmaTarihi" class="form-label fw-semibold"></label>
+                            <input asp-for="YapilmaTarihi" type="date" asp-format="{0:yyyy-MM-dd}"
+                                   min="1900-01-01" max="@bugunStr" class="form-control" />
+                            <span asp-validation-for="YapilmaTarihi" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="SonrakiDozTarihi" class="form-label fw-semibold"></label>
+                            <input asp-for="SonrakiDozTarihi" type="date" asp-format="{0:yyyy-MM-dd}"
+                                   min="@Model.YapilmaTarihi.ToString("yyyy-MM-dd")" max="@enIleriDozStr" class="form-control" />
+                            <div class="form-text">Belirtilirse yapılma tarihinden önce olamaz.</div>
+                            <span asp-validation-for="SonrakiDozTarihi" class="text-danger small"></span>
+                            <span id="sonrakiDozIstemciHatasi" class="text-danger small d-none">
+                                Sonraki doz tarihi, yapılma tarihinden önce olamaz.
+                            </span>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="Notlar" class="form-label fw-semibold"></label>
+                        <textarea asp-for="Notlar" class="form-control" rows="3"
+                                  placeholder="İsteğe bağlı aşı notları veya veteriner açıklamaları"></textarea>
+                        <span asp-validation-for="Notlar" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a asp-action="Index" asp-route-evcilHayvanId="@(Model.EvcilHayvanId > 0 ? Model.EvcilHayvanId : null)"
+                           class="btn btn-outline-secondary">İptal</a>
+                        <button type="submit" class="btn btn-primary">Kaydet</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var yapilmaGirdisi = document.getElementById('YapilmaTarihi');
+            var sonrakiDozGirdisi = document.getElementById('SonrakiDozTarihi');
+            var hataEtiketi = document.getElementById('sonrakiDozIstemciHatasi');
+            var form = document.getElementById('asiKaydiFormu');
+
+            function tarihleriKontrolEt() {
+                if (!yapilmaGirdisi || !sonrakiDozGirdisi) {
+                    return true;
+                }
+
+                if (yapilmaGirdisi.value) {
+                    sonrakiDozGirdisi.min = yapilmaGirdisi.value;
+                }
+
+                var gecersiz = Boolean(
+                    yapilmaGirdisi.value &&
+                    sonrakiDozGirdisi.value &&
+                    sonrakiDozGirdisi.value < yapilmaGirdisi.value
+                );
+
+                if (hataEtiketi) {
+                    hataEtiketi.classList.toggle('d-none', !gecersiz);
+                }
+
+                return !gecersiz;
+            }
+
+            if (yapilmaGirdisi && sonrakiDozGirdisi) {
+                yapilmaGirdisi.addEventListener('change', tarihleriKontrolEt);
+                sonrakiDozGirdisi.addEventListener('change', tarihleriKontrolEt);
+            }
+
+            if (form) {
+                form.addEventListener('submit', function (olay) {
+                    if (!tarihleriKontrolEt()) {
+                        olay.preventDefault();
+                    }
+                });
+            }
+
+            tarihleriKontrolEt();
+        })();
+    </script>
+}

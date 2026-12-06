@@ -1,0 +1,19 @@
+@model RandevuMuayeneNotuViewModel
+
+<form asp-controller="Randevu" asp-action="MuayeneNotuGuncelle" method="post" novalidate>
+    <input type="hidden" asp-for="RandevuId" />
+
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+    <div class="mb-3">
+        <label asp-for="MuayeneNotu" class="form-label fw-semibold"></label>
+        <textarea asp-for="MuayeneNotu" class="form-control" rows="4"
+                  placeholder="Muayene bulguları, uygulanan işlemler ve öneriler..."></textarea>
+        <div class="form-text">Onaylı bir randevuya muayene notu kaydedildiğinde durum otomatik olarak 'Tamamlandı' olur.</div>
+        <span asp-validation-for="MuayeneNotu" class="text-danger small"></span>
+    </div>
+
+    <div class="d-grid">
+        <button type="submit" class="btn btn-primary">Muayene Notunu Kaydet</button>
+    </div>
+</form>

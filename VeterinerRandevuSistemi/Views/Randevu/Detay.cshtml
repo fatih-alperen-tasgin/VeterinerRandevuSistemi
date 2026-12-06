@@ -1,0 +1,146 @@
+@using VeterinerRandevuSistemi.Servisler
+@model RandevuDetayViewModel
+@{
+    ViewData["Title"] = "Randevu Detayı";
+    RandevuListeSatiriViewModel randevu = Model.Randevu;
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Randevu Detayı #@randevu.Id</h1>
+        <p class="text-muted mb-0">Randevu bilgileri, durum yönetimi ve muayene notu.</p>
+    </div>
+    <div class="d-flex gap-2">
+        <a asp-action="Index" class="btn btn-outline-secondary">Listeye Dön</a>
+        @if (Model.SilinebilirMi)
+        {
+            <a asp-action="Sil" asp-route-id="@randevu.Id" class="btn btn-outline-danger">İptal Et / Sil</a>
+        }
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-7">
+        <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h2 class="h5 mb-0">Randevu Bilgileri</h2>
+                <span class="badge fs-6 @randevu.DurumRozetSinifi">@randevu.DurumEtiketi</span>
+            </div>
+            <div class="card-body p-4">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 text-muted">Tarih ve Saat</dt>
+                    <dd class="col-sm-8 fw-semibold">
+                        @randevu.BaslangicZamani.ToString("dd.MM.yyyy HH:mm") - @randevu.BitisZamani.ToString("HH:mm")
+                    </dd>
+
+                    <dt class="col-sm-4 text-muted">Klinik</dt>
+                    <dd class="col-sm-8">@randevu.KlinikAd</dd>
+
+                    <dt class="col-sm-4 text-muted">Hizmet</dt>
+                    <dd class="col-sm-8">@randevu.HizmetAd (@randevu.SureDakika dakika)</dd>
+
+                    <dt class="col-sm-4 text-muted">Ücret</dt>
+                    <dd class="col-sm-8 fw-semibold">@randevu.Ucret.ToString("N2") TL</dd>
+
+                    <dt class="col-sm-4 text-muted">Veteriner Hekim</dt>
+                    <dd class="col-sm-8">@randevu.VeterinerHekimAd (@randevu.VeterinerUzmanlik)</dd>
+
+                    <dt class="col-sm-4 text-muted">Evcil Hayvan</dt>
+                    <dd class="col-sm-8">@randevu.EvcilHayvanAd (@randevu.EvcilHayvanTurIrk)</dd>
+
+                    @if (!string.IsNullOrWhiteSpace(randevu.SahipKisaKodu))
+                    {
+                        <dt class="col-sm-4 text-muted">Sahip Kodu</dt>
+                        <dd class="col-sm-8"><span class="badge bg-light text-dark border">@randevu.SahipKisaKodu</span></dd>
+                    }
+
+                    <dt class="col-sm-4 text-muted">Muayene Notu</dt>
+                    <dd class="col-sm-8 mb-0">
+                        @if (string.IsNullOrWhiteSpace(randevu.MuayeneNotu))
+                        {
+                            <span class="text-muted">Henüz muayene notu girilmedi.</span>
+                        }
+                        else
+                        {
+                            <div class="p-3 bg-light rounded border">@randevu.MuayeneNotu</div>
+                        }
+                    </dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-5 d-flex flex-column gap-4">
+        @if (Model.DurumGuncellenebilirMi)
+        {
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white py-3">
+                    <h2 class="h5 mb-0">Durum İşlemleri</h2>
+                </div>
+                <div class="card-body p-4">
+                    <p class="small text-muted mb-3">
+                        Randevu durumunu aşağıdan güncelleyebilirsiniz.
+                    </p>
+                    <div class="d-flex flex-wrap gap-2">
+                        @if (randevu.OnaylanabilirMi)
+                        {
+                            <form asp-action="DurumGuncelle" method="post">
+                                <input type="hidden" name="RandevuId" value="@randevu.Id" />
+                                <input type="hidden" name="YeniDurum" value="@RandevuServisi.DurumOnaylandi" />
+                                <button type="submit" class="btn btn-success">Onayla</button>
+                            </form>
+                        }
+
+                        @if (randevu.ReddedilebilirMi)
+                        {
+                            <form asp-action="DurumGuncelle" method="post">
+                                <input type="hidden" name="RandevuId" value="@randevu.Id" />
+                                <input type="hidden" name="YeniDurum" value="@RandevuServisi.DurumReddedildi" />
+                                <button type="submit" class="btn btn-danger">Reddet</button>
+                            </form>
+                        }
+
+                        @if (randevu.TamamlanabilirMi)
+                        {
+                            <form asp-action="DurumGuncelle" method="post">
+                                <input type="hidden" name="RandevuId" value="@randevu.Id" />
+                                <input type="hidden" name="YeniDurum" value="@RandevuServisi.DurumTamamlandi" />
+                                <button type="submit" class="btn btn-primary">Tamamlandı İşaretle</button>
+                            </form>
+                        }
+
+                        @if (Model.YoneticiMi && randevu.Durum != RandevuServisi.DurumIptalEdildi)
+                        {
+                            <form asp-action="DurumGuncelle" method="post">
+                                <input type="hidden" name="RandevuId" value="@randevu.Id" />
+                                <input type="hidden" name="YeniDurum" value="@RandevuServisi.DurumIptalEdildi" />
+                                <button type="submit" class="btn btn-outline-secondary">İptal Edildi İşaretle</button>
+                            </form>
+                        }
+                    </div>
+
+                    @if (!randevu.OnaylanabilirMi && !randevu.ReddedilebilirMi && !randevu.TamamlanabilirMi && !(Model.YoneticiMi && randevu.Durum != RandevuServisi.DurumIptalEdildi))
+                    {
+                        <div class="text-muted small mb-0">Bu randevu için ek durum geçişi bulunmamaktadır.</div>
+                    }
+                </div>
+            </div>
+        }
+
+        @if (Model.MuayeneNotuGirilebilirMi)
+        {
+            <div class="card shadow-sm border-0">
+                <div class="card-header bg-white py-3">
+                    <h2 class="h5 mb-0">Muayene Notu</h2>
+                </div>
+                <div class="card-body p-4">
+                    <partial name="_MuayeneNotuFormu" model="Model.MuayeneNotuFormu" />
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

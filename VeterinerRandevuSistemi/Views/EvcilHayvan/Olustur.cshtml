@@ -1,0 +1,71 @@
+@using System.Globalization
+@model EvcilHayvanFormViewModel
+@{
+    ViewData["Title"] = "Yeni Evcil Hayvan Ekle";
+    string bugunStr = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd");
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-primary text-white py-3">
+                <h1 class="h5 mb-0">Yeni Evcil Hayvan Kaydı</h1>
+            </div>
+            <div class="card-body p-4">
+                <form asp-action="Olustur" method="post" enctype="multipart/form-data" novalidate>
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Ad" class="form-label fw-semibold"></label>
+                        <input asp-for="Ad" class="form-control" placeholder="Örn: Pamuk, Karabaş" />
+                        <span asp-validation-for="Ad" class="text-danger small"></span>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="Tur" class="form-label fw-semibold"></label>
+                            <input asp-for="Tur" class="form-control" placeholder="Örn: Kedi, Köpek, Kuş" />
+                            <span asp-validation-for="Tur" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="Irk" class="form-label fw-semibold"></label>
+                            <input asp-for="Irk" class="form-control" placeholder="Örn: Tekir, Golden Retriever" />
+                            <span asp-validation-for="Irk" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="DogumTarihi" class="form-label fw-semibold"></label>
+                            <input asp-for="DogumTarihi" type="date" asp-format="{0:yyyy-MM-dd}" max="@bugunStr" class="form-control" />
+                            <span asp-validation-for="DogumTarihi" class="text-danger small"></span>
+                        </div>
+                        <div class="col-md-6">
+                            <label asp-for="KiloKg" class="form-label fw-semibold"></label>
+                            <input asp-for="KiloKg" type="number" step="0.01" min="0.01" max="500"
+                                   value="@(Model.KiloKg.HasValue ? Model.KiloKg.Value.ToString("0.##", CultureInfo.InvariantCulture) : "")"
+                                   class="form-control" placeholder="Örn: 4.5" />
+                            <span asp-validation-for="KiloKg" class="text-danger small"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="FotografDosyasi" class="form-label fw-semibold"></label>
+                        <input asp-for="FotografDosyasi" type="file" accept=".jpg,.jpeg,.png,.webp" class="form-control" />
+                        <div class="form-text">İsteğe bağlıdır. İzin verilen türler: .jpg, .jpeg, .png, .webp (en fazla 2 MB).</div>
+                        <span asp-validation-for="FotografDosyasi" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-flex justify-content-end gap-2">
+                        <a asp-action="Liste" class="btn btn-outline-secondary">İptal</a>
+                        <button type="submit" class="btn btn-primary">Kaydet</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

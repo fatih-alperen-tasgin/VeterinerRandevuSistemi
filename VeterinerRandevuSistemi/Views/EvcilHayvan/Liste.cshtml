@@ -1,0 +1,73 @@
+@model List<EvcilHayvanListeElemaniViewModel>
+@{
+    ViewData["Title"] = "Evcil Hayvanlarım";
+}
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="h3 mb-1">Evcil Hayvanlarım</h1>
+        <p class="text-muted mb-0">Kayıtlı evcil hayvanlarınızın bilgilerini ve fotoğraflarını buradan yönetebilirsiniz.</p>
+    </div>
+    <a asp-action="Olustur" class="btn btn-primary">+ Yeni Evcil Hayvan Ekle</a>
+</div>
+
+@if (Model == null || Model.Count == 0)
+{
+    <div class="alert alert-info">
+        Henüz kayıtlı bir evcil hayvanınız bulunmuyor. İlk kaydı oluşturmak için
+        <strong>Yeni Evcil Hayvan Ekle</strong> butonunu kullanabilirsiniz.
+    </div>
+}
+else
+{
+    <div class="row g-4">
+        @foreach (EvcilHayvanListeElemaniViewModel hayvan in Model)
+        {
+            <div class="col-md-6 col-lg-4">
+                <div class="card h-100 shadow-sm border-0">
+                    @if (!string.IsNullOrWhiteSpace(hayvan.FotografYolu))
+                    {
+                        <img src="@hayvan.FotografYolu"
+                             alt="@hayvan.Ad fotoğrafı"
+                             class="card-img-top object-fit-cover"
+                             style="height: 210px;" />
+                    }
+                    else
+                    {
+                        <div class="bg-light d-flex align-items-center justify-content-center text-muted border-bottom"
+                             style="height: 210px;">
+                            <span class="small">Fotoğraf Eklenmemiş</span>
+                        </div>
+                    }
+
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <h2 class="h5 card-title fw-bold mb-0">@hayvan.Ad</h2>
+                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">@hayvan.Tur</span>
+                        </div>
+
+                        <dl class="row small mb-0 mt-3">
+                            <dt class="col-5 text-muted">Irk</dt>
+                            <dd class="col-7 mb-1">@(string.IsNullOrWhiteSpace(hayvan.Irk) ? "-" : hayvan.Irk)</dd>
+
+                            <dt class="col-5 text-muted">Doğum Tarihi</dt>
+                            <dd class="col-7 mb-1">@(hayvan.DogumTarihi.HasValue ? hayvan.DogumTarihi.Value.ToString("dd.MM.yyyy") : "-")</dd>
+
+                            <dt class="col-5 text-muted">Kilo</dt>
+                            <dd class="col-7 mb-0">@(hayvan.KiloKg.HasValue ? $"{hayvan.KiloKg.Value:0.##} kg" : "-")</dd>
+                        </dl>
+                    </div>
+
+                    <div class="card-footer bg-white border-top-0 d-flex justify-content-between align-items-center gap-2 pb-3 px-3">
+                        <a asp-controller="AsiKaydi" asp-action="Index" asp-route-evcilHayvanId="@hayvan.Id"
+                           class="btn btn-sm btn-outline-success">Aşılar</a>
+                        <div class="d-flex gap-2">
+                            <a asp-action="Duzenle" asp-route-id="@hayvan.Id" class="btn btn-sm btn-outline-primary">Düzenle</a>
+                            <a asp-action="Sil" asp-route-id="@hayvan.Id" class="btn btn-sm btn-outline-danger">Sil</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}

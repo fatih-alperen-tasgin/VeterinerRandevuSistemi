@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -185,51 +186,15 @@ public class RandevuController : Controller
             return RedirectToAction(nameof(Olustur));
         }
 
-        RandevuTarihSaatKontrolEt(model);
-
-        if (model.EvcilHayvanId > 0)
-        {
-            EvcilHayvan? hayvan = await _evcilHayvanServisi.IdIleGetirAsync(model.EvcilHayvanId, kullaniciId, yoneticiMi: false);
-            if (hayvan == null)
-            {
-                ModelState.AddModelError(
-                    nameof(model.EvcilHayvanId),
-                    "Seçilen evcil hayvan bulunamadı veya bu hayvan için randevu alma yetkiniz yok.");
-            }
-        }
-
-        if (model.KlinikId > 0)
-        {
-            Klinik? klinik = await _klinikServisi.IdIleGetirAsync(model.KlinikId);
-            if (klinik == null)
-            {
-                ModelState.AddModelError(nameof(model.KlinikId), "Seçilen klinik bulunamadı.");
-            }
-            else
-            {
-                if (model.HizmetId > 0)
-                {
-                    Hizmet? hizmet = await _hizmetServisi.IdIleGetirAsync(model.HizmetId);
-                    if (hizmet == null || hizmet.KlinikId != model.KlinikId)
-                    {
-                        ModelState.AddModelError(
-                            nameof(model.HizmetId),
-                            "Seçilen hizmet seçili kliniğe ait değildir.");
-                    }
-                }
-
-                if (model.VeterinerHekimId > 0)
-                {
-                    VeterinerHekim? hekim = await _veterinerHekimServisi.IdIleGetirAsync(model.VeterinerHekimId);
-                    if (hekim == null || hekim.KlinikId != model.KlinikId)
-                    {
-                        ModelState.AddModelError(
-                            nameof(model.VeterinerHekimId),
-                            "Seçilen veteriner hekim seçili klinikte görev yapmamaktadır.");
-                    }
-                }
-            }
-        }
+        RandevuTarihSaatKontrolEt(model.RandevuTarihi, model.RandevuSaati, nameof(model.RandevuTarihi), nameof(model.RandevuSaati));
+        await EvcilHayvanSahipliginiKontrolEtAsync(model.EvcilHayvanId, kullaniciId, nameof(model.EvcilHayvanId));
+        await KlinikHizmetHekimUyumunuKontrolEtAsync(
+            model.KlinikId,
+            model.HizmetId,
+            model.VeterinerHekimId,
+            nameof(model.KlinikId),
+            nameof(model.HizmetId),
+            nameof(model.VeterinerHekimId));
 
         if (!ModelState.IsValid)
         {
@@ -259,6 +224,350 @@ public class RandevuController : Controller
 
     [HttpGet]
     [Authorize(Roles = VeriBaslatici.RolUye)]
+    public async Task<IActionResult> Duzenle(int id)
+    {
+        string? kullaniciId = OturumKullaniciKimliginiAl();
+        if (kullaniciId == null)
+        {
+            return Challenge();
+        }
+
+        if (id <= 0)
+        {
+            TempData["HataMesaji"] = "Geçersiz randevu kimliği.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        Randevu? mevcut = await _randevuServisi.IdIleGetirAsync(id, kullaniciId, yoneticiMi: false, veterinerMi: false);
+        if (mevcut == null)
+        {
+            TempData["HataMesaji"] = "Randevu bulunamadı veya bu kaydı düzenleme yetkiniz yok.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (mevcut.Durum != RandevuServisi.DurumBekliyor)
+        {
+            TempData["HataMesaji"] = "Yalnızca 'Bekliyor' durumundaki randevular doğrudan düzenlenebilir.";
+            return RedirectToAction(nameof(Detay), new { id = mevcut.Id });
+        }
+
+        RandevuDuzenleViewModel model = new RandevuDuzenleViewModel
+        {
+            Id = mevcut.Id,
+            EvcilHayvanId = mevcut.EvcilHayvanId,
+            KlinikId = mevcut.KlinikId,
+            HizmetId = mevcut.HizmetId,
+            VeterinerHekimId = mevcut.VeterinerHekimId,
+            RandevuTarihi = DateOnly.FromDateTime(mevcut.BaslangicZamani),
+            RandevuSaati = TimeOnly.FromDateTime(mevcut.BaslangicZamani)
+        };
+
+        await OlusturSecenekleriniDoldurAsync(model, kullaniciId);
+        return View(model);
+    }
+
+    [HttpPost]
+    [Authorize(Roles = VeriBaslatici.RolUye)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Duzenle(int id, RandevuDuzenleViewModel? model)
+    {
+        string? kullaniciId = OturumKullaniciKimliginiAl();
+        if (kullaniciId == null)
+        {
+            return Challenge();
+        }
+
+        if (model == null || id <= 0 || id != model.Id)
+        {
+            TempData["HataMesaji"] = "Geçersiz randevu güncelleme isteği.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        Randevu? mevcut = await _randevuServisi.IdIleGetirAsync(id, kullaniciId, yoneticiMi: false, veterinerMi: false);
+        if (mevcut == null)
+        {
+            TempData["HataMesaji"] = "Randevu bulunamadı veya bu kaydı düzenleme yetkiniz yok.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (mevcut.Durum != RandevuServisi.DurumBekliyor)
+        {
+            TempData["HataMesaji"] = "Yalnızca 'Bekliyor' durumundaki randevular doğrudan düzenlenebilir.";
+            return RedirectToAction(nameof(Detay), new { id = mevcut.Id });
+        }
+
+        RandevuTarihSaatKontrolEt(model.RandevuTarihi, model.RandevuSaati, nameof(model.RandevuTarihi), nameof(model.RandevuSaati));
+        await EvcilHayvanSahipliginiKontrolEtAsync(model.EvcilHayvanId, kullaniciId, nameof(model.EvcilHayvanId));
+        await KlinikHizmetHekimUyumunuKontrolEtAsync(
+            model.KlinikId,
+            model.HizmetId,
+            model.VeterinerHekimId,
+            nameof(model.KlinikId),
+            nameof(model.HizmetId),
+            nameof(model.VeterinerHekimId));
+
+        if (!ModelState.IsValid)
+        {
+            await OlusturSecenekleriniDoldurAsync(model, kullaniciId);
+            return View(model);
+        }
+
+        DateTime randevuZamani = model.RandevuTarihi.ToDateTime(model.RandevuSaati);
+        ServisSonucu<Randevu> sonuc = await _randevuServisi.BekleyenRandevuDuzenleAsync(
+            mevcut.Id,
+            model.EvcilHayvanId,
+            model.HizmetId,
+            model.VeterinerHekimId,
+            randevuZamani,
+            kullaniciId);
+
+        if (!sonuc.Basarili)
+        {
+            ModelState.AddModelError(string.Empty, sonuc.Mesaj);
+            await OlusturSecenekleriniDoldurAsync(model, kullaniciId);
+            return View(model);
+        }
+
+        TempData["BasariMesaji"] = sonuc.Mesaj;
+        return RedirectToAction(nameof(Detay), new { id = mevcut.Id });
+    }
+
+    [HttpGet]
+    [Authorize(Roles = VeriBaslatici.RolUye)]
+    public async Task<IActionResult> DegisiklikTalebi(int id)
+    {
+        string? kullaniciId = OturumKullaniciKimliginiAl();
+        if (kullaniciId == null)
+        {
+            return Challenge();
+        }
+
+        if (id <= 0)
+        {
+            TempData["HataMesaji"] = "Geçersiz randevu kimliği.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        Randevu? mevcut = await _randevuServisi.IdIleGetirAsync(id, kullaniciId, yoneticiMi: false, veterinerMi: false);
+        if (mevcut == null)
+        {
+            TempData["HataMesaji"] = "Randevu bulunamadı veya bu kayıt için değişiklik talebi oluşturma yetkiniz yok.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (mevcut.Durum != RandevuServisi.DurumOnaylandi)
+        {
+            TempData["HataMesaji"] = "Yalnızca onaylanmış randevular için değişiklik talebi oluşturulabilir.";
+            return RedirectToAction(nameof(Detay), new { id = mevcut.Id });
+        }
+
+        if (mevcut.DegisiklikTalepDurumu == RandevuServisi.TalepDurumBekliyor)
+        {
+            TempData["UyariMesaji"] = "Bu randevu için zaten onay bekleyen bir değişiklik talebi bulunmaktadır.";
+            return RedirectToAction(nameof(Detay), new { id = mevcut.Id });
+        }
+
+        DateTime varsayilanZaman = mevcut.BaslangicZamani > DateTime.Now
+            ? mevcut.BaslangicZamani
+            : DateTime.Today.AddDays(1).AddHours(9);
+
+        RandevuDegisiklikTalebiViewModel model = new RandevuDegisiklikTalebiViewModel
+        {
+            RandevuId = mevcut.Id,
+            KlinikId = mevcut.KlinikId,
+            TalepEdilenHizmetId = mevcut.HizmetId,
+            TalepEdilenVeterinerHekimId = mevcut.VeterinerHekimId,
+            TalepEdilenTarih = DateOnly.FromDateTime(varsayilanZaman),
+            TalepEdilenSaat = TimeOnly.FromDateTime(varsayilanZaman)
+        };
+
+        MevcutRandevuOzetiniDoldur(model, mevcut);
+        await DegisiklikTalebiSecenekleriniDoldurAsync(model);
+        return View(model);
+    }
+
+    [HttpPost]
+    [Authorize(Roles = VeriBaslatici.RolUye)]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DegisiklikTalebi(int id, RandevuDegisiklikTalebiViewModel? model)
+    {
+        string? kullaniciId = OturumKullaniciKimliginiAl();
+        if (kullaniciId == null)
+        {
+            return Challenge();
+        }
+
+        if (model == null || id <= 0 || id != model.RandevuId)
+        {
+            TempData["HataMesaji"] = "Geçersiz değişiklik talebi isteği.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        Randevu? mevcut = await _randevuServisi.IdIleGetirAsync(id, kullaniciId, yoneticiMi: false, veterinerMi: false);
+        if (mevcut == null)
+        {
+            TempData["HataMesaji"] = "Randevu bulunamadı veya bu kayıt için değişiklik talebi oluşturma yetkiniz yok.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (mevcut.Durum != RandevuServisi.DurumOnaylandi)
+        {
+            TempData["HataMesaji"] = "Yalnızca onaylanmış randevular için değişiklik talebi oluşturulabilir.";
+            return RedirectToAction(nameof(Detay), new { id = mevcut.Id });
+        }
+
+        if (mevcut.DegisiklikTalepDurumu == RandevuServisi.TalepDurumBekliyor)
+        {
+            TempData["UyariMesaji"] = "Bu randevu için zaten onay bekleyen bir değişiklik talebi bulunmaktadır.";
+            return RedirectToAction(nameof(Detay), new { id = mevcut.Id });
+        }
+
+        MevcutRandevuOzetiniDoldur(model, mevcut);
+
+        model.DegisiklikTalepAciklamasi = model.DegisiklikTalepAciklamasi?.Trim() ?? string.Empty;
+        if (!AlandaHataVarMi(nameof(model.DegisiklikTalepAciklamasi)))
+        {
+            if (string.IsNullOrWhiteSpace(model.DegisiklikTalepAciklamasi))
+            {
+                ModelState.AddModelError(
+                    nameof(model.DegisiklikTalepAciklamasi),
+                    "Değişiklik talebi açıklaması boş bırakılamaz.");
+            }
+            else if (model.DegisiklikTalepAciklamasi.Length < RandevuServisi.TalepAciklamaEnAzUzunluk
+                     || model.DegisiklikTalepAciklamasi.Length > RandevuServisi.TalepAciklamaEnCokUzunluk)
+            {
+                ModelState.AddModelError(
+                    nameof(model.DegisiklikTalepAciklamasi),
+                    $"Değişiklik talebi açıklaması boşluklar hariç en az {RandevuServisi.TalepAciklamaEnAzUzunluk}, en fazla {RandevuServisi.TalepAciklamaEnCokUzunluk} karakter olmalıdır.");
+            }
+        }
+
+        RandevuTarihSaatKontrolEt(
+            model.TalepEdilenTarih,
+            model.TalepEdilenSaat,
+            nameof(model.TalepEdilenTarih),
+            nameof(model.TalepEdilenSaat));
+
+        await KlinikHizmetHekimUyumunuKontrolEtAsync(
+            model.KlinikId,
+            model.TalepEdilenHizmetId,
+            model.TalepEdilenVeterinerHekimId,
+            nameof(model.KlinikId),
+            nameof(model.TalepEdilenHizmetId),
+            nameof(model.TalepEdilenVeterinerHekimId));
+
+        if (!ModelState.IsValid)
+        {
+            await DegisiklikTalebiSecenekleriniDoldurAsync(model);
+            return View(model);
+        }
+
+        DateTime talepZamani = model.TalepEdilenTarih.ToDateTime(model.TalepEdilenSaat);
+        ServisSonucu<Randevu> sonuc = await _randevuServisi.DegisiklikTalebiOlusturAsync(
+            mevcut.Id,
+            model.TalepEdilenHizmetId,
+            model.TalepEdilenVeterinerHekimId,
+            talepZamani,
+            model.DegisiklikTalepAciklamasi,
+            kullaniciId);
+
+        if (!sonuc.Basarili)
+        {
+            ModelState.AddModelError(string.Empty, sonuc.Mesaj);
+            await DegisiklikTalebiSecenekleriniDoldurAsync(model);
+            return View(model);
+        }
+
+        TempData["BasariMesaji"] = sonuc.Mesaj;
+        return RedirectToAction(nameof(Detay), new { id = mevcut.Id });
+    }
+
+    [HttpPost]
+    [Authorize(Roles = $"{VeriBaslatici.RolAdmin},{VeriBaslatici.RolVeteriner}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DegisiklikTalebiOnayla(int randevuId)
+    {
+        string? kullaniciId = OturumKullaniciKimliginiAl();
+        if (kullaniciId == null)
+        {
+            return Challenge();
+        }
+
+        if (randevuId <= 0)
+        {
+            TempData["HataMesaji"] = "Geçersiz randevu kimliği.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        bool yoneticiMi = YoneticiMi();
+        bool veterinerMi = VeterinerMi();
+
+        Randevu? mevcut = await _randevuServisi.IdIleGetirAsync(randevuId, kullaniciId, yoneticiMi, veterinerMi);
+        if (mevcut == null)
+        {
+            TempData["HataMesaji"] = "Randevu bulunamadı veya bu talebi onaylama yetkiniz yok.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        ServisSonucu<Randevu> sonuc = await _randevuServisi.DegisiklikTalebiniOnaylaAsync(
+            mevcut.Id,
+            kullaniciId,
+            yoneticiMi);
+
+        if (!sonuc.Basarili)
+        {
+            TempData["HataMesaji"] = sonuc.Mesaj;
+            return RedirectToAction(nameof(Detay), new { id = mevcut.Id });
+        }
+
+        TempData["BasariMesaji"] = sonuc.Mesaj;
+        return RedirectToAction(nameof(Detay), new { id = mevcut.Id });
+    }
+
+    [HttpPost]
+    [Authorize(Roles = $"{VeriBaslatici.RolAdmin},{VeriBaslatici.RolVeteriner}")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> DegisiklikTalebiReddet(int randevuId)
+    {
+        string? kullaniciId = OturumKullaniciKimliginiAl();
+        if (kullaniciId == null)
+        {
+            return Challenge();
+        }
+
+        if (randevuId <= 0)
+        {
+            TempData["HataMesaji"] = "Geçersiz randevu kimliği.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        bool yoneticiMi = YoneticiMi();
+        bool veterinerMi = VeterinerMi();
+
+        Randevu? mevcut = await _randevuServisi.IdIleGetirAsync(randevuId, kullaniciId, yoneticiMi, veterinerMi);
+        if (mevcut == null)
+        {
+            TempData["HataMesaji"] = "Randevu bulunamadı veya bu talebi reddetme yetkiniz yok.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        ServisSonucu<Randevu> sonuc = await _randevuServisi.DegisiklikTalebiniReddetAsync(
+            mevcut.Id,
+            kullaniciId,
+            yoneticiMi);
+
+        if (!sonuc.Basarili)
+        {
+            TempData["HataMesaji"] = sonuc.Mesaj;
+            return RedirectToAction(nameof(Detay), new { id = mevcut.Id });
+        }
+
+        TempData["BasariMesaji"] = sonuc.Mesaj;
+        return RedirectToAction(nameof(Detay), new { id = mevcut.Id });
+    }
+
+    [HttpGet]
+    [Authorize(Roles = VeriBaslatici.RolUye)]
     public async Task<IActionResult> KlinikSecenekleriGetir(int klinikId)
     {
         if (klinikId <= 0)
@@ -272,13 +581,13 @@ public class RandevuController : Controller
         var hizmetListesi = hizmetler.Select(h => new
         {
             id = h.Id,
-            metin = $"{h.Ad} ({h.SureDakika} dk - {h.Ucret:N2} TL)"
+            metin = $"{h.Ad} ({h.SureDakika} dk - {h.Ucret.ToString("0.00", CultureInfo.InvariantCulture)} TL)"
         });
 
         var hekimListesi = hekimler.Select(h => new
         {
             id = h.Id,
-            metin = $"{h.AdSoyad} - {h.UzmanlikAlani} ({h.CalismaBaslangic:HH:mm} - {h.CalismaBitis:HH:mm})"
+            metin = $"{h.AdSoyad} - {h.UzmanlikAlani} ({h.CalismaBaslangic.ToString("HH:mm", CultureInfo.InvariantCulture)} - {h.CalismaBitis.ToString("HH:mm", CultureInfo.InvariantCulture)})"
         });
 
         return Json(new { hizmetler = hizmetListesi, hekimler = hekimListesi });
@@ -305,8 +614,8 @@ public class RandevuController : Controller
         {
             veterinerHekimId = s.VeterinerHekimId,
             hekimAdSoyad = s.HekimAdSoyad,
-            baslangicSaati = s.BaslangicSaati.ToString("HH:mm"),
-            bitisSaati = s.BitisSaati.ToString("HH:mm")
+            baslangicSaati = s.BaslangicSaati.ToString("HH:mm", CultureInfo.InvariantCulture),
+            bitisSaati = s.BitisSaati.ToString("HH:mm", CultureInfo.InvariantCulture)
         });
 
         return Json(sonuc);
@@ -525,27 +834,86 @@ public class RandevuController : Controller
         return ModelState.TryGetValue(alanAdi, out ModelStateEntry? giris) && giris.Errors.Count > 0;
     }
 
-    private void RandevuTarihSaatKontrolEt(RandevuOlusturViewModel model)
+    private void RandevuTarihSaatKontrolEt(
+        DateOnly tarih,
+        TimeOnly saat,
+        string tarihAlanAdi,
+        string saatAlanAdi)
     {
         DateOnly bugun = DateOnly.FromDateTime(DateTime.Today);
-        if (!AlandaHataVarMi(nameof(model.RandevuTarihi)))
+        if (!AlandaHataVarMi(tarihAlanAdi))
         {
-            if (model.RandevuTarihi < bugun)
+            if (tarih < bugun)
             {
-                ModelState.AddModelError(nameof(model.RandevuTarihi), "Geçmiş bir tarihe randevu oluşturulamaz.");
+                ModelState.AddModelError(tarihAlanAdi, "Geçmiş bir tarihe randevu işlemi yapılamaz.");
             }
-            else if (model.RandevuTarihi > bugun.AddYears(1))
+            else if (tarih > bugun.AddYears(1))
             {
-                ModelState.AddModelError(nameof(model.RandevuTarihi), "En fazla 1 yıl sonrası için randevu oluşturulabilir.");
+                ModelState.AddModelError(tarihAlanAdi, "En fazla 1 yıl sonrası için randevu işlemi yapılabilir.");
             }
         }
 
-        if (!AlandaHataVarMi(nameof(model.RandevuTarihi)) && !AlandaHataVarMi(nameof(model.RandevuSaati)))
+        if (!AlandaHataVarMi(tarihAlanAdi) && !AlandaHataVarMi(saatAlanAdi))
         {
-            DateTime secilenZaman = model.RandevuTarihi.ToDateTime(model.RandevuSaati);
+            DateTime secilenZaman = tarih.ToDateTime(saat);
             if (secilenZaman <= DateTime.Now)
             {
-                ModelState.AddModelError(nameof(model.RandevuSaati), "Geçmiş bir tarih veya saate randevu oluşturulamaz.");
+                ModelState.AddModelError(saatAlanAdi, "Geçmiş bir tarih veya saat seçilemez.");
+            }
+        }
+    }
+
+    private async Task EvcilHayvanSahipliginiKontrolEtAsync(int evcilHayvanId, string kullaniciId, string alanAdi)
+    {
+        if (evcilHayvanId <= 0)
+        {
+            return;
+        }
+
+        EvcilHayvan? hayvan = await _evcilHayvanServisi.IdIleGetirAsync(evcilHayvanId, kullaniciId, yoneticiMi: false);
+        if (hayvan == null)
+        {
+            ModelState.AddModelError(
+                alanAdi,
+                "Seçilen evcil hayvan bulunamadı veya bu hayvan için randevu işlemi yapma yetkiniz yok.");
+        }
+    }
+
+    private async Task KlinikHizmetHekimUyumunuKontrolEtAsync(
+        int klinikId,
+        int hizmetId,
+        int veterinerHekimId,
+        string klinikAlanAdi,
+        string hizmetAlanAdi,
+        string hekimAlanAdi)
+    {
+        if (klinikId <= 0)
+        {
+            return;
+        }
+
+        Klinik? klinik = await _klinikServisi.IdIleGetirAsync(klinikId);
+        if (klinik == null)
+        {
+            ModelState.AddModelError(klinikAlanAdi, "Seçilen klinik bulunamadı.");
+            return;
+        }
+
+        if (hizmetId > 0)
+        {
+            Hizmet? hizmet = await _hizmetServisi.IdIleGetirAsync(hizmetId);
+            if (hizmet == null || hizmet.KlinikId != klinikId)
+            {
+                ModelState.AddModelError(hizmetAlanAdi, "Seçilen hizmet seçili kliniğe ait değildir.");
+            }
+        }
+
+        if (veterinerHekimId > 0)
+        {
+            VeterinerHekim? hekim = await _veterinerHekimServisi.IdIleGetirAsync(veterinerHekimId);
+            if (hekim == null || hekim.KlinikId != klinikId)
+            {
+                ModelState.AddModelError(hekimAlanAdi, "Seçilen veteriner hekim seçili klinikte görev yapmamaktadır.");
             }
         }
     }
@@ -553,50 +921,79 @@ public class RandevuController : Controller
     private async Task OlusturSecenekleriniDoldurAsync(RandevuOlusturViewModel model, string kullaniciId)
     {
         List<EvcilHayvan> hayvanlar = await _evcilHayvanServisi.KullaniciyaGoreGetirAsync(kullaniciId, yoneticiMi: false);
-        List<Klinik> klinikler = await _klinikServisi.TumunuGetirAsync();
-
         model.EvcilHayvanlar = hayvanlar.Select(h => new SelectListItem
         {
-            Value = h.Id.ToString(),
+            Value = h.Id.ToString(CultureInfo.InvariantCulture),
             Text = $"{h.Ad} ({h.Tur} / {(string.IsNullOrWhiteSpace(h.Irk) ? "-" : h.Irk)})",
             Selected = h.Id == model.EvcilHayvanId
         }).ToList();
 
-        model.Klinikler = klinikler.Select(k => new SelectListItem
+        (List<SelectListItem> klinikler, List<SelectListItem> hizmetler, List<SelectListItem> hekimler) =
+            await KlinikVeBagliSecenekleriGetirAsync(model.KlinikId, model.HizmetId, model.VeterinerHekimId);
+
+        model.Klinikler = klinikler;
+        model.Hizmetler = hizmetler;
+        model.VeterinerHekimler = hekimler;
+    }
+
+    private async Task DegisiklikTalebiSecenekleriniDoldurAsync(RandevuDegisiklikTalebiViewModel model)
+    {
+        (List<SelectListItem> klinikler, List<SelectListItem> hizmetler, List<SelectListItem> hekimler) =
+            await KlinikVeBagliSecenekleriGetirAsync(model.KlinikId, model.TalepEdilenHizmetId, model.TalepEdilenVeterinerHekimId);
+
+        model.Klinikler = klinikler;
+        model.Hizmetler = hizmetler;
+        model.VeterinerHekimler = hekimler;
+    }
+
+    private async Task<(List<SelectListItem> Klinikler, List<SelectListItem> Hizmetler, List<SelectListItem> Hekimler)>
+        KlinikVeBagliSecenekleriGetirAsync(int seciliKlinikId, int seciliHizmetId, int seciliHekimId)
+    {
+        List<Klinik> klinikler = await _klinikServisi.TumunuGetirAsync();
+        List<SelectListItem> klinikSecenekleri = klinikler.Select(k => new SelectListItem
         {
-            Value = k.Id.ToString(),
-            Text = $"{k.Ad} ({k.AcilisSaati:HH:mm} - {k.KapanisSaati:HH:mm})",
-            Selected = k.Id == model.KlinikId
+            Value = k.Id.ToString(CultureInfo.InvariantCulture),
+            Text = $"{k.Ad} ({k.AcilisSaati.ToString("HH:mm", CultureInfo.InvariantCulture)} - {k.KapanisSaati.ToString("HH:mm", CultureInfo.InvariantCulture)})",
+            Selected = k.Id == seciliKlinikId
         }).ToList();
 
-        int? aktifKlinikId = model.KlinikId > 0 && klinikler.Any(k => k.Id == model.KlinikId)
-            ? model.KlinikId
+        int? aktifKlinikId = seciliKlinikId > 0 && klinikler.Any(k => k.Id == seciliKlinikId)
+            ? seciliKlinikId
             : klinikler.FirstOrDefault()?.Id;
 
-        if (aktifKlinikId.HasValue)
+        if (!aktifKlinikId.HasValue)
         {
-            List<Hizmet> hizmetler = await _hizmetServisi.TumunuGetirAsync(aktifKlinikId.Value);
-            List<VeterinerHekim> hekimler = await _veterinerHekimServisi.TumunuGetirAsync(aktifKlinikId.Value);
-
-            model.Hizmetler = hizmetler.Select(h => new SelectListItem
-            {
-                Value = h.Id.ToString(),
-                Text = $"{h.Ad} ({h.SureDakika} dk - {h.Ucret:N2} TL)",
-                Selected = h.Id == model.HizmetId
-            }).ToList();
-
-            model.VeterinerHekimler = hekimler.Select(h => new SelectListItem
-            {
-                Value = h.Id.ToString(),
-                Text = $"{h.AdSoyad} - {h.UzmanlikAlani} ({h.CalismaBaslangic:HH:mm} - {h.CalismaBitis:HH:mm})",
-                Selected = h.Id == model.VeterinerHekimId
-            }).ToList();
+            return (klinikSecenekleri, new List<SelectListItem>(), new List<SelectListItem>());
         }
-        else
+
+        List<Hizmet> hizmetler = await _hizmetServisi.TumunuGetirAsync(aktifKlinikId.Value);
+        List<VeterinerHekim> hekimler = await _veterinerHekimServisi.TumunuGetirAsync(aktifKlinikId.Value);
+
+        List<SelectListItem> hizmetSecenekleri = hizmetler.Select(h => new SelectListItem
         {
-            model.Hizmetler = new List<SelectListItem>();
-            model.VeterinerHekimler = new List<SelectListItem>();
-        }
+            Value = h.Id.ToString(CultureInfo.InvariantCulture),
+            Text = $"{h.Ad} ({h.SureDakika} dk - {h.Ucret.ToString("0.00", CultureInfo.InvariantCulture)} TL)",
+            Selected = h.Id == seciliHizmetId
+        }).ToList();
+
+        List<SelectListItem> hekimSecenekleri = hekimler.Select(h => new SelectListItem
+        {
+            Value = h.Id.ToString(CultureInfo.InvariantCulture),
+            Text = $"{h.AdSoyad} - {h.UzmanlikAlani} ({h.CalismaBaslangic.ToString("HH:mm", CultureInfo.InvariantCulture)} - {h.CalismaBitis.ToString("HH:mm", CultureInfo.InvariantCulture)})",
+            Selected = h.Id == seciliHekimId
+        }).ToList();
+
+        return (klinikSecenekleri, hizmetSecenekleri, hekimSecenekleri);
+    }
+
+    private static void MevcutRandevuOzetiniDoldur(RandevuDegisiklikTalebiViewModel model, Randevu mevcut)
+    {
+        model.MevcutEvcilHayvanAd = mevcut.EvcilHayvan?.Ad ?? "-";
+        model.MevcutKlinikAd = mevcut.Klinik?.Ad ?? "-";
+        model.MevcutHizmetAd = mevcut.Hizmet?.Ad ?? "-";
+        model.MevcutVeterinerHekimAd = mevcut.VeterinerHekim?.AdSoyad ?? "-";
+        model.MevcutBaslangicZamani = mevcut.BaslangicZamani;
+        model.MevcutBitisZamani = mevcut.BitisZamani;
     }
 
     private static RandevuDetayViewModel DetayModeliOlustur(
@@ -638,6 +1035,7 @@ public class RandevuController : Controller
         bool uyeMi)
     {
         (string durumEtiketi, string durumRozetSinifi) = DurumGorunumuAl(randevu.Durum);
+        (string? talepEtiketi, string? talepRozetSinifi) = TalepDurumGorunumuAl(randevu.DegisiklikTalepDurumu);
 
         string turIrk = randevu.EvcilHayvan == null
             ? "-"
@@ -648,6 +1046,12 @@ public class RandevuController : Controller
         bool yetkiliOnaylayici = yoneticiMi || veterinerMi;
         int sureDakika = randevu.Hizmet?.SureDakika
             ?? Math.Max(0, (int)(randevu.BitisZamani - randevu.BaslangicZamani).TotalMinutes);
+
+        bool bekleyenTalepVar = randevu.DegisiklikTalepDurumu == RandevuServisi.TalepDurumBekliyor;
+
+        DateTime? talepBitis = randevu.TalepEdilenBaslangicZamani.HasValue && randevu.TalepEdilenHizmet != null
+            ? randevu.TalepEdilenBaslangicZamani.Value.AddMinutes(randevu.TalepEdilenHizmet.SureDakika)
+            : null;
 
         return new RandevuListeSatiriViewModel
         {
@@ -667,6 +1071,22 @@ public class RandevuController : Controller
             DurumEtiketi = durumEtiketi,
             DurumRozetSinifi = durumRozetSinifi,
             MuayeneNotu = randevu.MuayeneNotu,
+            DegisiklikTalepDurumu = randevu.DegisiklikTalepDurumu,
+            DegisiklikTalepDurumEtiketi = talepEtiketi,
+            DegisiklikTalepRozetSinifi = talepRozetSinifi,
+            BekleyenDegisiklikTalebiVarMi = bekleyenTalepVar,
+            TalepEdilenKlinikAd = randevu.TalepEdilenHizmet?.Klinik?.Ad,
+            TalepEdilenHizmetAd = randevu.TalepEdilenHizmet?.Ad,
+            TalepEdilenSureDakika = randevu.TalepEdilenHizmet?.SureDakika,
+            TalepEdilenUcret = randevu.TalepEdilenHizmet?.Ucret,
+            TalepEdilenVeterinerHekimAd = randevu.TalepEdilenVeterinerHekim?.AdSoyad,
+            TalepEdilenBaslangicZamani = randevu.TalepEdilenBaslangicZamani,
+            TalepEdilenBitisZamani = talepBitis,
+            DegisiklikTalepAciklamasi = randevu.DegisiklikTalepAciklamasi,
+            DuzenlenebilirMi = uyeMi && randevu.Durum == RandevuServisi.DurumBekliyor,
+            DegisiklikTalebiAcilabilirMi = uyeMi && randevu.Durum == RandevuServisi.DurumOnaylandi && !bekleyenTalepVar,
+            DegisiklikTalebiOnaylanabilirMi = yetkiliOnaylayici && randevu.Durum == RandevuServisi.DurumOnaylandi && bekleyenTalepVar,
+            DegisiklikTalebiReddedilebilirMi = yetkiliOnaylayici && bekleyenTalepVar,
             OnaylanabilirMi = yetkiliOnaylayici && randevu.Durum == RandevuServisi.DurumBekliyor,
             ReddedilebilirMi = yetkiliOnaylayici && (randevu.Durum == RandevuServisi.DurumBekliyor || randevu.Durum == RandevuServisi.DurumOnaylandi),
             TamamlanabilirMi = yetkiliOnaylayici && randevu.Durum == RandevuServisi.DurumOnaylandi,
@@ -707,6 +1127,17 @@ public class RandevuController : Controller
             RandevuServisi.DurumTamamlandi => ("Tamamlandı", "bg-primary-subtle text-primary border border-primary-subtle"),
             RandevuServisi.DurumIptalEdildi => ("İptal Edildi", "bg-secondary-subtle text-secondary border"),
             _ => (durum, "bg-light text-dark border")
+        };
+    }
+
+    private static (string? Etiket, string? RozetSinifi) TalepDurumGorunumuAl(string? talepDurumu)
+    {
+        return talepDurumu switch
+        {
+            RandevuServisi.TalepDurumBekliyor => ("Değişiklik Talebi Bekliyor", "bg-info-subtle text-dark border border-info-subtle"),
+            RandevuServisi.TalepDurumOnaylandi => ("Değişiklik Talebi Onaylandı", "bg-success-subtle text-success border border-success-subtle"),
+            RandevuServisi.TalepDurumReddedildi => ("Değişiklik Talebi Reddedildi", "bg-danger-subtle text-danger border border-danger-subtle"),
+            _ => (null, null)
         };
     }
 

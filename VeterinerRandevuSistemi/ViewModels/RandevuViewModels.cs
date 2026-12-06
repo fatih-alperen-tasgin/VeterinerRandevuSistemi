@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using VeterinerRandevuSistemi.Servisler;
 
 namespace VeterinerRandevuSistemi.ViewModels;
 
@@ -68,6 +69,111 @@ public class RandevuOlusturViewModel : IValidatableObject
             yield return new ValidationResult(
                 "Geçmiş bir tarih veya saate randevu oluşturulamaz.",
                 [nameof(RandevuSaati)]);
+        }
+    }
+}
+
+public class RandevuDuzenleViewModel : RandevuOlusturViewModel
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Geçersiz randevu kimliği.")]
+    public int Id { get; set; }
+}
+
+public class RandevuDegisiklikTalebiViewModel : IValidatableObject
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Geçersiz randevu kimliği.")]
+    public int RandevuId { get; set; }
+
+    [Required(ErrorMessage = "Klinik seçimi zorunludur.")]
+    [Range(1, int.MaxValue, ErrorMessage = "Lütfen geçerli bir klinik seçiniz.")]
+    [Display(Name = "Talep Edilen Klinik")]
+    public int KlinikId { get; set; }
+
+    [Required(ErrorMessage = "Hizmet seçimi zorunludur.")]
+    [Range(1, int.MaxValue, ErrorMessage = "Lütfen geçerli bir hizmet seçiniz.")]
+    [Display(Name = "Talep Edilen Hizmet")]
+    public int TalepEdilenHizmetId { get; set; }
+
+    [Required(ErrorMessage = "Veteriner hekim seçimi zorunludur.")]
+    [Range(1, int.MaxValue, ErrorMessage = "Lütfen geçerli bir veteriner hekim seçiniz.")]
+    [Display(Name = "Talep Edilen Veteriner Hekim")]
+    public int TalepEdilenVeterinerHekimId { get; set; }
+
+    [Required(ErrorMessage = "Talep edilen tarih zorunludur.")]
+    [Display(Name = "Talep Edilen Tarih")]
+    public DateOnly TalepEdilenTarih { get; set; } = DateOnly.FromDateTime(DateTime.Today.AddDays(1));
+
+    [Required(ErrorMessage = "Talep edilen saat zorunludur.")]
+    [Display(Name = "Talep Edilen Saat")]
+    public TimeOnly TalepEdilenSaat { get; set; } = new(9, 0);
+
+    [Required(ErrorMessage = "Değişiklik talebi açıklaması zorunludur.")]
+    [StringLength(
+        RandevuServisi.TalepAciklamaEnCokUzunluk,
+        MinimumLength = RandevuServisi.TalepAciklamaEnAzUzunluk,
+        ErrorMessage = "Değişiklik talebi açıklaması en az 5, en fazla 500 karakter olmalıdır.")]
+    [Display(Name = "Değişiklik Talebi Açıklaması")]
+    public string DegisiklikTalepAciklamasi { get; set; } = string.Empty;
+
+    public string MevcutEvcilHayvanAd { get; set; } = string.Empty;
+
+    public string MevcutKlinikAd { get; set; } = string.Empty;
+
+    public string MevcutHizmetAd { get; set; } = string.Empty;
+
+    public string MevcutVeterinerHekimAd { get; set; } = string.Empty;
+
+    public DateTime MevcutBaslangicZamani { get; set; }
+
+    public DateTime MevcutBitisZamani { get; set; }
+
+    public List<SelectListItem> Klinikler { get; set; } = new();
+
+    public List<SelectListItem> Hizmetler { get; set; } = new();
+
+    public List<SelectListItem> VeterinerHekimler { get; set; } = new();
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext dogrulamaBaglami)
+    {
+        DateOnly bugun = DateOnly.FromDateTime(DateTime.Today);
+        DateOnly enIleriTarih = bugun.AddYears(1);
+
+        if (TalepEdilenTarih < bugun)
+        {
+            yield return new ValidationResult(
+                "Geçmiş bir tarih için değişiklik talebi oluşturulamaz.",
+                [nameof(TalepEdilenTarih)]);
+        }
+        else if (TalepEdilenTarih > enIleriTarih)
+        {
+            yield return new ValidationResult(
+                "En fazla 1 yıl sonrası için değişiklik talebi oluşturulabilir.",
+                [nameof(TalepEdilenTarih)]);
+        }
+        else
+        {
+            DateTime secilenZaman = TalepEdilenTarih.ToDateTime(TalepEdilenSaat);
+            if (secilenZaman <= DateTime.Now)
+            {
+                yield return new ValidationResult(
+                    "Geçmiş bir tarih veya saat için değişiklik talebi oluşturulamaz.",
+                    [nameof(TalepEdilenSaat)]);
+            }
+        }
+
+        string temizAciklama = DegisiklikTalepAciklamasi?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(temizAciklama))
+        {
+            yield return new ValidationResult(
+                "Değişiklik talebi açıklaması boş bırakılamaz.",
+                [nameof(DegisiklikTalepAciklamasi)]);
+        }
+        else if (temizAciklama.Length < RandevuServisi.TalepAciklamaEnAzUzunluk
+                 || temizAciklama.Length > RandevuServisi.TalepAciklamaEnCokUzunluk)
+        {
+            yield return new ValidationResult(
+                $"Değişiklik talebi açıklaması boşluklar hariç en az {RandevuServisi.TalepAciklamaEnAzUzunluk}, en fazla {RandevuServisi.TalepAciklamaEnCokUzunluk} karakter olmalıdır.",
+                [nameof(DegisiklikTalepAciklamasi)]);
         }
     }
 }
@@ -143,6 +249,38 @@ public class RandevuListeSatiriViewModel
     public string DurumRozetSinifi { get; set; } = string.Empty;
 
     public string? MuayeneNotu { get; set; }
+
+    public string? DegisiklikTalepDurumu { get; set; }
+
+    public string? DegisiklikTalepDurumEtiketi { get; set; }
+
+    public string? DegisiklikTalepRozetSinifi { get; set; }
+
+    public bool BekleyenDegisiklikTalebiVarMi { get; set; }
+
+    public string? TalepEdilenKlinikAd { get; set; }
+
+    public string? TalepEdilenHizmetAd { get; set; }
+
+    public int? TalepEdilenSureDakika { get; set; }
+
+    public decimal? TalepEdilenUcret { get; set; }
+
+    public string? TalepEdilenVeterinerHekimAd { get; set; }
+
+    public DateTime? TalepEdilenBaslangicZamani { get; set; }
+
+    public DateTime? TalepEdilenBitisZamani { get; set; }
+
+    public string? DegisiklikTalepAciklamasi { get; set; }
+
+    public bool DuzenlenebilirMi { get; set; }
+
+    public bool DegisiklikTalebiAcilabilirMi { get; set; }
+
+    public bool DegisiklikTalebiOnaylanabilirMi { get; set; }
+
+    public bool DegisiklikTalebiReddedilebilirMi { get; set; }
 
     public bool OnaylanabilirMi { get; set; }
 

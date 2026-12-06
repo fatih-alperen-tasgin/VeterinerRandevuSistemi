@@ -1,8 +1,9 @@
+@using System.Globalization
 @model RandevuOlusturViewModel
 @{
     ViewData["Title"] = "Yeni Randevu Al";
-    string bugunStr = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd");
-    string enIleriTarihStr = DateOnly.FromDateTime(DateTime.Today).AddYears(1).ToString("yyyy-MM-dd");
+    string bugunStr = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    string enIleriTarihStr = DateOnly.FromDateTime(DateTime.Today).AddYears(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
 
 <div class="row justify-content-center">

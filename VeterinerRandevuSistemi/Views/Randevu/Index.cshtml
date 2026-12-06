@@ -1,3 +1,4 @@
+@using System.Globalization
 @using VeterinerRandevuSistemi.Servisler
 @model RandevuListeViewModel
 @{
@@ -10,15 +11,15 @@
         <p class="text-muted mb-0">
             @if (Model.YoneticiMi)
             {
-                <span>Sistemdeki tüm randevuları görüntüleyebilir, durumlarını güncelleyebilir ve yönetebilirsiniz.</span>
+                <span>Sistemdeki tüm randevuları görüntüleyebilir, durumlarını ve değişiklik taleplerini yönetebilirsiniz.</span>
             }
             else if (Model.VeterinerMi)
             {
-                <span>Size atanan randevuları onaylayabilir, reddedebilir ve muayene notu girebilirsiniz.</span>
+                <span>Size atanan randevuları onaylayabilir, reddedebilir, değişiklik taleplerini yanıtlayabilir ve muayene notu girebilirsiniz.</span>
             }
             else
             {
-                <span>Evcil hayvanlarınız için yeni randevu oluşturabilir ve mevcut randevularınızı takip edebilirsiniz.</span>
+                <span>Evcil hayvanlarınız için randevu oluşturabilir, bekleyen randevuları düzenleyebilir veya onaylı randevular için değişiklik talebi açabilirsiniz.</span>
             }
         </p>
     </div>
@@ -85,9 +86,10 @@ else
                     {
                         <tr>
                             <td class="text-nowrap">
-                                <div class="fw-semibold">@randevu.BaslangicZamani.ToString("dd.MM.yyyy")</div>
+                                <div class="fw-semibold">@randevu.BaslangicZamani.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)</div>
                                 <div class="small text-muted">
-                                    @randevu.BaslangicZamani.ToString("HH:mm") - @randevu.BitisZamani.ToString("HH:mm")
+                                    @randevu.BaslangicZamani.ToString("HH:mm", CultureInfo.InvariantCulture) -
+                                    @randevu.BitisZamani.ToString("HH:mm", CultureInfo.InvariantCulture)
                                 </div>
                             </td>
                             <td>
@@ -108,12 +110,28 @@ else
                                 <div>@randevu.VeterinerHekimAd</div>
                                 <div class="small text-muted">@randevu.VeterinerUzmanlik</div>
                             </td>
-                            <td class="text-nowrap fw-semibold">@randevu.Ucret.ToString("N2") TL</td>
+                            <td class="text-nowrap fw-semibold">@randevu.Ucret.ToString("0.00", CultureInfo.InvariantCulture) TL</td>
                             <td>
-                                <span class="badge @randevu.DurumRozetSinifi">@randevu.DurumEtiketi</span>
+                                <div class="d-flex flex-column align-items-start gap-1">
+                                    <span class="badge @randevu.DurumRozetSinifi">@randevu.DurumEtiketi</span>
+                                    @if (randevu.BekleyenDegisiklikTalebiVarMi && !string.IsNullOrWhiteSpace(randevu.DegisiklikTalepDurumEtiketi))
+                                    {
+                                        <span class="badge @randevu.DegisiklikTalepRozetSinifi">@randevu.DegisiklikTalepDurumEtiketi</span>
+                                    }
+                                </div>
                             </td>
                             <td class="text-end text-nowrap">
                                 <a asp-action="Detay" asp-route-id="@randevu.Id" class="btn btn-sm btn-outline-primary">Detay</a>
+
+                                @if (randevu.DuzenlenebilirMi)
+                                {
+                                    <a asp-action="Duzenle" asp-route-id="@randevu.Id" class="btn btn-sm btn-outline-secondary ms-1">Düzenle</a>
+                                }
+
+                                @if (randevu.DegisiklikTalebiAcilabilirMi)
+                                {
+                                    <a asp-action="DegisiklikTalebi" asp-route-id="@randevu.Id" class="btn btn-sm btn-outline-info ms-1">Değişiklik Talebi</a>
+                                }
 
                                 @if (randevu.OnaylanabilirMi)
                                 {

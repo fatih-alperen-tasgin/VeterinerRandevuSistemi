@@ -1,6 +1,9 @@
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VeterinerRandevuSistemi.Data;
+using VeterinerRandevuSistemi.DTO;
 using VeterinerRandevuSistemi.Servisler;
 
 WebApplicationBuilder olusturucu = WebApplication.CreateBuilder(args);
@@ -34,6 +37,37 @@ olusturucu.Services.ConfigureApplicationCookie(secenekler =>
 {
     secenekler.LoginPath = "/Hesap/Giris";
     secenekler.AccessDeniedPath = "/Hesap/YetkisizErisim";
+    secenekler.SlidingExpiration = true;
+
+    secenekler.Events ??= new CookieAuthenticationEvents();
+
+    secenekler.Events.OnRedirectToLogin = async baglam =>
+    {
+        if (baglam.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+        {
+            baglam.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            baglam.Response.ContentType = "application/json; charset=utf-8";
+            ApiYanitDto<object> yanit = ApiYanitDto<object>.Hatali("Bu islem icin kimlik dogrulamasi gereklidir.");
+            await baglam.Response.WriteAsJsonAsync(yanit);
+            return;
+        }
+
+        baglam.Response.Redirect(baglam.RedirectUri);
+    };
+
+    secenekler.Events.OnRedirectToAccessDenied = async baglam =>
+    {
+        if (baglam.Request.Path.StartsWithSegments("/api", StringComparison.OrdinalIgnoreCase))
+        {
+            baglam.Response.StatusCode = StatusCodes.Status403Forbidden;
+            baglam.Response.ContentType = "application/json; charset=utf-8";
+            ApiYanitDto<object> yanit = ApiYanitDto<object>.Hatali("Bu kaynaga erisim yetkiniz bulunmamaktadir.");
+            await baglam.Response.WriteAsJsonAsync(yanit);
+            return;
+        }
+
+        baglam.Response.Redirect(baglam.RedirectUri);
+    };
 });
 
 olusturucu.Services.AddScoped<IKlinikServisi, KlinikServisi>();
@@ -42,8 +76,27 @@ olusturucu.Services.AddScoped<IVeterinerHekimServisi, VeterinerHekimServisi>();
 olusturucu.Services.AddScoped<IEvcilHayvanServisi, EvcilHayvanServisi>();
 olusturucu.Services.AddScoped<IAsiKaydiServisi, AsiKaydiServisi>();
 olusturucu.Services.AddScoped<IRandevuServisi, RandevuServisi>();
+olusturucu.Services.AddScoped<IRaporApiServisi, RaporApiServisi>();
 
-olusturucu.Services.AddControllersWithViews();
+olusturucu.Services.AddControllersWithViews()
+    .ConfigureApiBehaviorOptions(secenekler =>
+    {
+        secenekler.InvalidModelStateResponseFactory = baglam =>
+        {
+            List<string> hatalar = baglam.ModelState.Values
+                .SelectMany(v => v.Errors)
+                .Select(h => string.IsNullOrWhiteSpace(h.ErrorMessage)
+                    ? "Gecersiz istek parametresi."
+                    : h.ErrorMessage)
+                .ToList();
+
+            ApiYanitDto<object> yanit = ApiYanitDto<object>.Hatali(
+                "Gonderilen veriler dogrulamadan gecemedi.",
+                hatalar);
+
+            return new BadRequestObjectResult(yanit);
+        };
+    });
 
 WebApplication uygulama = olusturucu.Build();
 
@@ -68,6 +121,8 @@ uygulama.UseAuthentication();
 uygulama.UseAuthorization();
 
 uygulama.MapStaticAssets();
+
+uygulama.MapControllers();
 
 uygulama.MapControllerRoute(
     name: "default",

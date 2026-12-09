@@ -128,6 +128,31 @@ public class RaporApiServisi : IRaporApiServisi
         return SayfaliSonucDto<HizmetDto>.Olustur(ogeler, toplamKayit, sayfalama.SayfaNo, sayfalama.SayfaBoyutu);
     }
 
+    public async Task<HizmetDto?> HizmetGetirAsync(
+        int id,
+        CancellationToken iptalBelirteci = default)
+    {
+        if (id <= 0)
+        {
+            return null;
+        }
+
+        return await _baglam.Hizmetler
+            .AsNoTracking()
+            .Where(h => h.Id == id)
+            .Select(h => new HizmetDto
+            {
+                Id = h.Id,
+                KlinikId = h.KlinikId,
+                KlinikAdi = h.Klinik != null ? h.Klinik.Ad : string.Empty,
+                Ad = h.Ad,
+                Aciklama = h.Aciklama,
+                SureDakika = h.SureDakika,
+                Ucret = h.Ucret
+            })
+            .FirstOrDefaultAsync(iptalBelirteci);
+    }
+
     public async Task<SayfaliSonucDto<VeterinerHekimDto>> VeterinerHekimleriGetirAsync(
         SayfalamaParametreDto? sayfalama = null,
         int? klinikId = null,
@@ -171,6 +196,31 @@ public class RaporApiServisi : IRaporApiServisi
             .ToListAsync(iptalBelirteci);
 
         return SayfaliSonucDto<VeterinerHekimDto>.Olustur(ogeler, toplamKayit, sayfalama.SayfaNo, sayfalama.SayfaBoyutu);
+    }
+
+    public async Task<VeterinerHekimDto?> VeterinerHekimGetirAsync(
+        int id,
+        CancellationToken iptalBelirteci = default)
+    {
+        if (id <= 0)
+        {
+            return null;
+        }
+
+        return await _baglam.VeterinerHekimler
+            .AsNoTracking()
+            .Where(vh => vh.Id == id)
+            .Select(vh => new VeterinerHekimDto
+            {
+                Id = vh.Id,
+                KlinikId = vh.KlinikId,
+                KlinikAdi = vh.Klinik != null ? vh.Klinik.Ad : string.Empty,
+                AdSoyad = vh.AdSoyad,
+                UzmanlikAlani = vh.UzmanlikAlani,
+                CalismaBaslangic = vh.CalismaBaslangic,
+                CalismaBitis = vh.CalismaBitis
+            })
+            .FirstOrDefaultAsync(iptalBelirteci);
     }
 
     public async Task<SayfaliSonucDto<EvcilHayvanDto>> EvcilHayvanlariGetirAsync(
@@ -218,6 +268,51 @@ public class RaporApiServisi : IRaporApiServisi
             .ToListAsync(iptalBelirteci);
 
         return SayfaliSonucDto<EvcilHayvanDto>.Olustur(ogeler, toplamKayit, sayfalama.SayfaNo, sayfalama.SayfaBoyutu);
+    }
+
+    public async Task<KayitErisimSonucu<EvcilHayvanDto>> EvcilHayvanGetirAsync(
+        int id,
+        string? sahipKullaniciId,
+        bool adminMi,
+        CancellationToken iptalBelirteci = default)
+    {
+        if (id <= 0)
+        {
+            return KayitErisimSonucu<EvcilHayvanDto>.Bulunamadi();
+        }
+
+        EvcilHayvanDto? kayit = await _baglam.EvcilHayvanlar
+            .AsNoTracking()
+            .Where(eh => eh.Id == id)
+            .Select(eh => new EvcilHayvanDto
+            {
+                Id = eh.Id,
+                Ad = eh.Ad,
+                Tur = eh.Tur,
+                Irk = eh.Irk,
+                DogumTarihi = eh.DogumTarihi,
+                KiloKg = eh.KiloKg,
+                FotografYolu = eh.FotografYolu,
+                SahipKullaniciId = eh.SahipKullaniciId
+            })
+            .FirstOrDefaultAsync(iptalBelirteci);
+
+        if (kayit == null)
+        {
+            return KayitErisimSonucu<EvcilHayvanDto>.Bulunamadi();
+        }
+
+        if (!adminMi)
+        {
+            string temizKullaniciId = sahipKullaniciId?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(temizKullaniciId) ||
+                !string.Equals(kayit.SahipKullaniciId, temizKullaniciId, StringComparison.Ordinal))
+            {
+                return KayitErisimSonucu<EvcilHayvanDto>.Yetkisiz();
+            }
+        }
+
+        return KayitErisimSonucu<EvcilHayvanDto>.Basarili(kayit);
     }
 
     public async Task<SayfaliSonucDto<AsiKaydiDto>> AsiKayitlariniGetirAsync(
@@ -272,6 +367,54 @@ public class RaporApiServisi : IRaporApiServisi
             .ToListAsync(iptalBelirteci);
 
         return SayfaliSonucDto<AsiKaydiDto>.Olustur(ogeler, toplamKayit, sayfalama.SayfaNo, sayfalama.SayfaBoyutu);
+    }
+
+    public async Task<KayitErisimSonucu<AsiKaydiDto>> AsiKaydiGetirAsync(
+        int id,
+        string? sahipKullaniciId,
+        bool tumKayitlaraYetkiliMi,
+        CancellationToken iptalBelirteci = default)
+    {
+        if (id <= 0)
+        {
+            return KayitErisimSonucu<AsiKaydiDto>.Bulunamadi();
+        }
+
+        var kayit = await _baglam.AsiKayitlari
+            .AsNoTracking()
+            .Where(a => a.Id == id)
+            .Select(a => new
+            {
+                SahipKullaniciId = a.EvcilHayvan != null ? a.EvcilHayvan.SahipKullaniciId : string.Empty,
+                Dto = new AsiKaydiDto
+                {
+                    Id = a.Id,
+                    EvcilHayvanId = a.EvcilHayvanId,
+                    EvcilHayvanAdi = a.EvcilHayvan != null ? a.EvcilHayvan.Ad : string.Empty,
+                    AsiAdi = a.AsiAdi,
+                    YapilmaTarihi = a.YapilmaTarihi,
+                    SonrakiDozTarihi = a.SonrakiDozTarihi,
+                    Notlar = a.Notlar
+                }
+            })
+            .FirstOrDefaultAsync(iptalBelirteci);
+
+        if (kayit == null)
+        {
+            return KayitErisimSonucu<AsiKaydiDto>.Bulunamadi();
+        }
+
+        if (!tumKayitlaraYetkiliMi)
+        {
+            string temizKullaniciId = sahipKullaniciId?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(temizKullaniciId) ||
+                !string.Equals(kayit.SahipKullaniciId, temizKullaniciId, StringComparison.Ordinal))
+            {
+                return KayitErisimSonucu<AsiKaydiDto>.Yetkisiz();
+            }
+        }
+
+        return KayitErisimSonucu<AsiKaydiDto>.Basarili(kayit.Dto);
     }
 
     public async Task<SayfaliSonucDto<RandevuDto>> RandevulariGetirAsync(
@@ -336,6 +479,72 @@ public class RaporApiServisi : IRaporApiServisi
             .ToListAsync(iptalBelirteci);
 
         return SayfaliSonucDto<RandevuDto>.Olustur(ogeler, toplamKayit, sayfalama.SayfaNo, sayfalama.SayfaBoyutu);
+    }
+
+    public async Task<KayitErisimSonucu<RandevuDto>> RandevuGetirAsync(
+        int id,
+        string? kullaniciId,
+        bool adminMi,
+        bool veterinerMi,
+        CancellationToken iptalBelirteci = default)
+    {
+        if (id <= 0)
+        {
+            return KayitErisimSonucu<RandevuDto>.Bulunamadi();
+        }
+
+        var kayit = await _baglam.Randevular
+            .AsNoTracking()
+            .Where(r => r.Id == id)
+            .Select(r => new
+            {
+                SahipKullaniciId = r.EvcilHayvan != null ? r.EvcilHayvan.SahipKullaniciId : string.Empty,
+                HekimKullaniciId = r.VeterinerHekim != null ? r.VeterinerHekim.KullaniciId : null,
+                Dto = new RandevuDto
+                {
+                    Id = r.Id,
+                    BaslangicZamani = r.BaslangicZamani,
+                    BitisZamani = r.BitisZamani,
+                    Durum = r.Durum,
+                    Ucret = r.Ucret,
+                    MuayeneNotu = r.MuayeneNotu,
+                    KlinikId = r.KlinikId,
+                    KlinikAdi = r.Klinik != null ? r.Klinik.Ad : string.Empty,
+                    VeterinerHekimId = r.VeterinerHekimId,
+                    VeterinerHekimAdi = r.VeterinerHekim != null ? r.VeterinerHekim.AdSoyad : string.Empty,
+                    HizmetId = r.HizmetId,
+                    HizmetAdi = r.Hizmet != null ? r.Hizmet.Ad : string.Empty,
+                    EvcilHayvanId = r.EvcilHayvanId,
+                    EvcilHayvanAdi = r.EvcilHayvan != null ? r.EvcilHayvan.Ad : string.Empty,
+                    DegisiklikTalepDurumu = r.DegisiklikTalepDurumu
+                }
+            })
+            .FirstOrDefaultAsync(iptalBelirteci);
+
+        if (kayit == null)
+        {
+            return KayitErisimSonucu<RandevuDto>.Bulunamadi();
+        }
+
+        if (!adminMi)
+        {
+            string temizKullaniciId = kullaniciId?.Trim() ?? string.Empty;
+            if (string.IsNullOrWhiteSpace(temizKullaniciId))
+            {
+                return KayitErisimSonucu<RandevuDto>.Yetkisiz();
+            }
+
+            bool yetkiliMi = veterinerMi
+                ? string.Equals(kayit.HekimKullaniciId, temizKullaniciId, StringComparison.Ordinal)
+                : string.Equals(kayit.SahipKullaniciId, temizKullaniciId, StringComparison.Ordinal);
+
+            if (!yetkiliMi)
+            {
+                return KayitErisimSonucu<RandevuDto>.Yetkisiz();
+            }
+        }
+
+        return KayitErisimSonucu<RandevuDto>.Basarili(kayit.Dto);
     }
 
     public async Task<List<KlinikRandevuYogunlukDto>> KlinikRandevuYogunluguGetirAsync(

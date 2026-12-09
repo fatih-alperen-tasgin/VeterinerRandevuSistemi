@@ -41,6 +41,9 @@ public interface IRandevuServisi
         string yeniDurum,
         string kullaniciId,
         bool yoneticiMi = false);
+    Task<ServisSonucu<Randevu>> UyeRandevuIptalEtAsync(
+        int randevuId,
+        string kullaniciId);
     Task<ServisSonucu<Randevu>> MuayeneNotuGuncelleAsync(
         int randevuId,
         string muayeneNotu,

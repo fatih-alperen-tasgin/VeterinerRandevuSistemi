@@ -560,6 +560,49 @@ public class RandevuServisi : IRandevuServisi
         return ServisSonucu<Randevu>.Basari(mevcut, $"Randevu durumu '{temizDurum}' olarak güncellendi.");
     }
 
+    public async Task<ServisSonucu<Randevu>> UyeRandevuIptalEtAsync(
+        int randevuId,
+        string kullaniciId)
+    {
+        if (randevuId <= 0)
+        {
+            return ServisSonucu<Randevu>.Hata("Gecersiz randevu kimligi.");
+        }
+
+        if (string.IsNullOrWhiteSpace(kullaniciId))
+        {
+            return ServisSonucu<Randevu>.Hata("Kullanici kimligi dogrulanamadi.");
+        }
+
+        string temizKullaniciId = kullaniciId.Trim();
+
+        Randevu? mevcut = await _baglam.Randevular
+            .Include(r => r.EvcilHayvan)
+            .FirstOrDefaultAsync(r => r.Id == randevuId);
+
+        if (mevcut == null)
+        {
+            return ServisSonucu<Randevu>.Hata("Randevu bulunamadi.");
+        }
+
+        if (mevcut.EvcilHayvan == null || mevcut.EvcilHayvan.SahipKullaniciId != temizKullaniciId)
+        {
+            return ServisSonucu<Randevu>.Hata("Sadece kendi randevunuzu iptal edebilirsiniz.");
+        }
+
+        if (mevcut.Durum == DurumTamamlandi ||
+            mevcut.Durum == DurumReddedildi ||
+            mevcut.Durum == DurumIptalEdildi)
+        {
+            return ServisSonucu<Randevu>.Hata("Tamamlanmis, reddedilmis veya zaten iptal edilmis randevu iptal edilemez.");
+        }
+
+        mevcut.Durum = DurumIptalEdildi;
+        await _baglam.SaveChangesAsync();
+
+        return ServisSonucu<Randevu>.Basari(mevcut, "Randevu basariyla iptal edildi.");
+    }
+
     public async Task<ServisSonucu<Randevu>> MuayeneNotuGuncelleAsync(
         int randevuId,
         string muayeneNotu,

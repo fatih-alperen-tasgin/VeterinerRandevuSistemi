@@ -111,12 +111,25 @@ public interface IRaporApiServisi
         bool veterinerMi,
         CancellationToken iptalBelirteci = default);
 
+    Task<int?> KullaniciyaGoreHekimIdGetirAsync(
+        string kullaniciId,
+        CancellationToken iptalBelirteci = default);
+
     Task<List<KlinikRandevuYogunlukDto>> KlinikRandevuYogunluguGetirAsync(
         RaporFiltreDto? filtre = null,
         CancellationToken iptalBelirteci = default);
 
     Task<List<HekimPerformansDto>> HekimPerformansRaporuGetirAsync(
         RaporFiltreDto? filtre = null,
+        string? kullaniciId = null,
+        bool adminMi = false,
+        CancellationToken iptalBelirteci = default);
+
+    Task<List<RandevuDurumDagilimDto>> RandevuDurumDagilimiGetirAsync(
+        RaporFiltreDto? filtre = null,
+        string? kullaniciId = null,
+        bool adminMi = false,
+        bool veterinerMi = false,
         CancellationToken iptalBelirteci = default);
 
     Task<List<HizmetDagilimDto>> HizmetDagilimRaporuGetirAsync(
@@ -127,5 +140,6 @@ public interface IRaporApiServisi
         int yaklasanGunSayisi = 30,
         string? sahipKullaniciId = null,
         bool tumKayitlaraYetkiliMi = false,
+        string? durumFiltresi = null,
         CancellationToken iptalBelirteci = default);
 }

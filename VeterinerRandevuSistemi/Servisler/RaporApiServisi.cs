@@ -7,8 +7,10 @@ namespace VeterinerRandevuSistemi.Servisler;
 
 public class RaporApiServisi : IRaporApiServisi
 {
-    private const int VarsayilanYaklasanGunSayisi = 30;
-    private const int MaksimumYaklasanGunSayisi = 3650;
+    public const string AsiDurumGecikmis = "Gecikmis";
+    public const string AsiDurumYaklasan = "Yaklasan";
+    public const int VarsayilanYaklasanGunSayisi = 30;
+    public const int MaksimumYaklasanGunSayisi = 3650;
 
     private readonly VeritabaniBaglami _baglam;
 
@@ -547,6 +549,23 @@ public class RaporApiServisi : IRaporApiServisi
         return KayitErisimSonucu<RandevuDto>.Basarili(kayit.Dto);
     }
 
+    public async Task<int?> KullaniciyaGoreHekimIdGetirAsync(
+        string kullaniciId,
+        CancellationToken iptalBelirteci = default)
+    {
+        if (string.IsNullOrWhiteSpace(kullaniciId))
+        {
+            return null;
+        }
+
+        string temizKullaniciId = kullaniciId.Trim();
+        return await _baglam.VeterinerHekimler
+            .AsNoTracking()
+            .Where(vh => vh.KullaniciId == temizKullaniciId)
+            .Select(vh => (int?)vh.Id)
+            .FirstOrDefaultAsync(iptalBelirteci);
+    }
+
     public async Task<List<KlinikRandevuYogunlukDto>> KlinikRandevuYogunluguGetirAsync(
         RaporFiltreDto? filtre = null,
         CancellationToken iptalBelirteci = default)
@@ -591,14 +610,22 @@ public class RaporApiServisi : IRaporApiServisi
 
     public async Task<List<HekimPerformansDto>> HekimPerformansRaporuGetirAsync(
         RaporFiltreDto? filtre = null,
+        string? kullaniciId = null,
+        bool adminMi = false,
         CancellationToken iptalBelirteci = default)
     {
-        if (RandevuFiltresiGecersizMi(filtre))
+        if (RandevuFiltresiGecersizMi(filtre) || (!adminMi && string.IsNullOrWhiteSpace(kullaniciId)))
         {
             return new List<HekimPerformansDto>();
         }
 
         IQueryable<Randevu> sorgu = RandevuFiltresiUygula(_baglam.Randevular.AsNoTracking(), filtre);
+
+        if (!adminMi)
+        {
+            string temizKullaniciId = kullaniciId!.Trim();
+            sorgu = sorgu.Where(r => r.VeterinerHekim != null && r.VeterinerHekim.KullaniciId == temizKullaniciId);
+        }
 
         List<HekimPerformansDto> sonuclar = await sorgu
             .GroupBy(r => new
@@ -628,6 +655,56 @@ public class RaporApiServisi : IRaporApiServisi
             satir.TamamlanmaOraniYuzde = satir.ToplamRandevu == 0
                 ? 0m
                 : Math.Round((satir.TamamlananRandevu * 100m) / satir.ToplamRandevu, 2);
+        }
+
+        return sonuclar;
+    }
+
+    public async Task<List<RandevuDurumDagilimDto>> RandevuDurumDagilimiGetirAsync(
+        RaporFiltreDto? filtre = null,
+        string? kullaniciId = null,
+        bool adminMi = false,
+        bool veterinerMi = false,
+        CancellationToken iptalBelirteci = default)
+    {
+        if (RandevuFiltresiGecersizMi(filtre) || (!adminMi && string.IsNullOrWhiteSpace(kullaniciId)))
+        {
+            return new List<RandevuDurumDagilimDto>();
+        }
+
+        IQueryable<Randevu> sorgu = RandevuFiltresiUygula(_baglam.Randevular.AsNoTracking(), filtre);
+
+        if (!adminMi)
+        {
+            string temizKullaniciId = kullaniciId!.Trim();
+            if (veterinerMi)
+            {
+                sorgu = sorgu.Where(r => r.VeterinerHekim != null && r.VeterinerHekim.KullaniciId == temizKullaniciId);
+            }
+            else
+            {
+                sorgu = sorgu.Where(r => r.EvcilHayvan != null && r.EvcilHayvan.SahipKullaniciId == temizKullaniciId);
+            }
+        }
+
+        List<RandevuDurumDagilimDto> sonuclar = await sorgu
+            .GroupBy(r => r.Durum)
+            .Select(g => new RandevuDurumDagilimDto
+            {
+                Durum = g.Key,
+                RandevuSayisi = g.Count()
+            })
+            .OrderByDescending(x => x.RandevuSayisi)
+            .ThenBy(x => x.Durum)
+            .ToListAsync(iptalBelirteci);
+
+        int toplamRandevu = sonuclar.Sum(x => x.RandevuSayisi);
+
+        foreach (RandevuDurumDagilimDto satir in sonuclar)
+        {
+            satir.OranYuzde = toplamRandevu == 0
+                ? 0m
+                : Math.Round((satir.RandevuSayisi * 100m) / toplamRandevu, 2);
         }
 
         return sonuclar;
@@ -686,11 +763,30 @@ public class RaporApiServisi : IRaporApiServisi
         int yaklasanGunSayisi = VarsayilanYaklasanGunSayisi,
         string? sahipKullaniciId = null,
         bool tumKayitlaraYetkiliMi = false,
+        string? durumFiltresi = null,
         CancellationToken iptalBelirteci = default)
     {
         if (!tumKayitlaraYetkiliMi && string.IsNullOrWhiteSpace(sahipKullaniciId))
         {
             return new List<AsiDurumRaporDto>();
+        }
+
+        string? temizDurum = null;
+        if (!string.IsNullOrWhiteSpace(durumFiltresi))
+        {
+            string aday = durumFiltresi.Trim();
+            if (string.Equals(aday, AsiDurumGecikmis, StringComparison.OrdinalIgnoreCase))
+            {
+                temizDurum = AsiDurumGecikmis;
+            }
+            else if (string.Equals(aday, AsiDurumYaklasan, StringComparison.OrdinalIgnoreCase))
+            {
+                temizDurum = AsiDurumYaklasan;
+            }
+            else
+            {
+                return new List<AsiDurumRaporDto>();
+            }
         }
 
         int gunLimiti = yaklasanGunSayisi < 1
@@ -708,8 +804,23 @@ public class RaporApiServisi : IRaporApiServisi
             sorgu = sorgu.Where(a => a.EvcilHayvan != null && a.EvcilHayvan.SahipKullaniciId == temizKullaniciId);
         }
 
+        if (temizDurum == AsiDurumGecikmis)
+        {
+            sorgu = sorgu.Where(a => a.SonrakiDozTarihi.HasValue && a.SonrakiDozTarihi.Value < bugun);
+        }
+        else if (temizDurum == AsiDurumYaklasan)
+        {
+            sorgu = sorgu.Where(a =>
+                a.SonrakiDozTarihi.HasValue &&
+                a.SonrakiDozTarihi.Value >= bugun &&
+                a.SonrakiDozTarihi.Value <= esikTarihi);
+        }
+        else
+        {
+            sorgu = sorgu.Where(a => a.SonrakiDozTarihi.HasValue && a.SonrakiDozTarihi.Value <= esikTarihi);
+        }
+
         List<AsiDurumRaporDto> sonuclar = await sorgu
-            .Where(a => a.SonrakiDozTarihi.HasValue && a.SonrakiDozTarihi.Value <= esikTarihi)
             .OrderBy(a => a.SonrakiDozTarihi)
             .Select(a => new AsiDurumRaporDto
             {
@@ -720,7 +831,7 @@ public class RaporApiServisi : IRaporApiServisi
                 AsiAdi = a.AsiAdi,
                 YapilmaTarihi = a.YapilmaTarihi,
                 SonrakiDozTarihi = a.SonrakiDozTarihi!.Value,
-                Durum = a.SonrakiDozTarihi!.Value < bugun ? "Gecikmis" : "Yaklasan"
+                Durum = a.SonrakiDozTarihi!.Value < bugun ? AsiDurumGecikmis : AsiDurumYaklasan
             })
             .ToListAsync(iptalBelirteci);
 

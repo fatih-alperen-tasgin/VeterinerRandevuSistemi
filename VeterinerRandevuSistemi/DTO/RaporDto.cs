@@ -74,6 +74,15 @@ public class HizmetDagilimDto
     public decimal PayYuzde { get; set; }
 }
 
+public class RandevuDurumDagilimDto
+{
+    public string Durum { get; set; } = string.Empty;
+
+    public int RandevuSayisi { get; set; }
+
+    public decimal OranYuzde { get; set; }
+}
+
 public class AsiDurumRaporDto
 {
     public int AsiKaydiId { get; set; }

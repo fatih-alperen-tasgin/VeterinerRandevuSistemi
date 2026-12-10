@@ -673,6 +673,12 @@ public class RandevuServisi : IRandevuServisi
             return ServisSonucu.Hata("Bu randevuyu silme yetkiniz yok.");
         }
 
+        if (!yoneticiMi &&
+            (mevcut.Durum == DurumTamamlandi || !string.IsNullOrWhiteSpace(mevcut.MuayeneNotu)))
+        {
+            return ServisSonucu.Hata("Tamamlanmis veya muayene notu girilmis randevular uye tarafindan silinemez.");
+        }
+
         _baglam.Randevular.Remove(mevcut);
         await _baglam.SaveChangesAsync();
         return ServisSonucu.Basari("Randevu silindi.");

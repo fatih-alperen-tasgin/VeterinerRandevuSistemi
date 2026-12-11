@@ -70,6 +70,8 @@ olusturucu.Services.ConfigureApplicationCookie(secenekler =>
     };
 });
 
+olusturucu.Services.AddHttpContextAccessor();
+
 olusturucu.Services.AddScoped<IKlinikServisi, KlinikServisi>();
 olusturucu.Services.AddScoped<IHizmetServisi, HizmetServisi>();
 olusturucu.Services.AddScoped<IVeterinerHekimServisi, VeterinerHekimServisi>();
@@ -77,6 +79,18 @@ olusturucu.Services.AddScoped<IEvcilHayvanServisi, EvcilHayvanServisi>();
 olusturucu.Services.AddScoped<IAsiKaydiServisi, AsiKaydiServisi>();
 olusturucu.Services.AddScoped<IRandevuServisi, RandevuServisi>();
 olusturucu.Services.AddScoped<IRaporApiServisi, RaporApiServisi>();
+
+olusturucu.Services
+    .AddMcpServer(secenekler =>
+    {
+        secenekler.ServerInfo = new()
+        {
+            Name = "VeterinerRandevuSistemi.Mcp",
+            Version = "1.0.0"
+        };
+    })
+    .WithHttpTransport()
+    .WithToolsFromAssembly();
 
 olusturucu.Services.AddControllersWithViews()
     .ConfigureApiBehaviorOptions(secenekler =>
@@ -123,6 +137,7 @@ uygulama.UseAuthorization();
 uygulama.MapStaticAssets();
 
 uygulama.MapControllers();
+uygulama.MapMcp("/mcp").RequireAuthorization();
 
 uygulama.MapControllerRoute(
     name: "default",

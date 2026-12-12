@@ -52,6 +52,17 @@ olusturucu.Services.ConfigureApplicationCookie(secenekler =>
             return;
         }
 
+        if (baglam.Request.Path.StartsWithSegments("/mcp", StringComparison.OrdinalIgnoreCase))
+        {
+            baglam.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            baglam.Response.ContentType = "application/json; charset=utf-8";
+            McpYanitDto<object> yanit = McpYanitDto<object>.Hata(
+                McpHataKodu.KimlikEksik,
+                "Bu MCP ucuna erismek icin kimlik dogrulamasi gereklidir.");
+            await baglam.Response.WriteAsJsonAsync(yanit);
+            return;
+        }
+
         baglam.Response.Redirect(baglam.RedirectUri);
     };
 
@@ -62,6 +73,17 @@ olusturucu.Services.ConfigureApplicationCookie(secenekler =>
             baglam.Response.StatusCode = StatusCodes.Status403Forbidden;
             baglam.Response.ContentType = "application/json; charset=utf-8";
             ApiYanitDto<object> yanit = ApiYanitDto<object>.Hatali("Bu kaynaga erisim yetkiniz bulunmamaktadir.");
+            await baglam.Response.WriteAsJsonAsync(yanit);
+            return;
+        }
+
+        if (baglam.Request.Path.StartsWithSegments("/mcp", StringComparison.OrdinalIgnoreCase))
+        {
+            baglam.Response.StatusCode = StatusCodes.Status403Forbidden;
+            baglam.Response.ContentType = "application/json; charset=utf-8";
+            McpYanitDto<object> yanit = McpYanitDto<object>.Hata(
+                McpHataKodu.YetkisizErisim,
+                "Bu MCP ucuna erisim yetkiniz bulunmamaktadir.");
             await baglam.Response.WriteAsJsonAsync(yanit);
             return;
         }
@@ -79,6 +101,19 @@ olusturucu.Services.AddScoped<IEvcilHayvanServisi, EvcilHayvanServisi>();
 olusturucu.Services.AddScoped<IAsiKaydiServisi, AsiKaydiServisi>();
 olusturucu.Services.AddScoped<IRandevuServisi, RandevuServisi>();
 olusturucu.Services.AddScoped<IRaporApiServisi, RaporApiServisi>();
+olusturucu.Services.AddScoped<IMcpKimlikBaglami, McpKimlikBaglami>();
+
+olusturucu.Services.AddAuthorization(secenekler =>
+{
+    secenekler.AddPolicy("McpYetkiPolitikasi", politika =>
+    {
+        politika.RequireAuthenticatedUser();
+        politika.RequireRole(
+            VeriBaslatici.RolUye,
+            VeriBaslatici.RolVeteriner,
+            VeriBaslatici.RolAdmin);
+    });
+});
 
 olusturucu.Services
     .AddMcpServer(secenekler =>
@@ -137,7 +172,7 @@ uygulama.UseAuthorization();
 uygulama.MapStaticAssets();
 
 uygulama.MapControllers();
-uygulama.MapMcp("/mcp").RequireAuthorization();
+uygulama.MapMcp("/mcp").RequireAuthorization("McpYetkiPolitikasi");
 
 uygulama.MapControllerRoute(
     name: "default",

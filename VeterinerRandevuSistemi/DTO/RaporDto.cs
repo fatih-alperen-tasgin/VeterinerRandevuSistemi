@@ -103,3 +103,20 @@ public class AsiDurumRaporDto
 
     public int KalanGun { get; set; }
 }
+
+public class RaporOzetiDto
+{
+    public DateTime? BaslangicTarihi { get; set; }
+
+    public DateTime? BitisTarihi { get; set; }
+
+    public List<KlinikRandevuYogunlukDto> KlinikYogunluklari { get; set; } = new();
+
+    public List<HekimPerformansDto> HekimPerformanslari { get; set; } = new();
+
+    public List<RandevuDurumDagilimDto> RandevuDurumDagilimlari { get; set; } = new();
+
+    public List<HizmetDagilimDto> HizmetDagilimlari { get; set; } = new();
+
+    public List<AsiDurumRaporDto> AsiDurumlari { get; set; } = new();
+}

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VeterinerRandevuSistemi.Data;
 using VeterinerRandevuSistemi.DTO;
+using VeterinerRandevuSistemi.Mcp;
 using VeterinerRandevuSistemi.Servisler;
 
 WebApplicationBuilder olusturucu = WebApplication.CreateBuilder(args);
@@ -102,6 +103,8 @@ olusturucu.Services.AddScoped<IAsiKaydiServisi, AsiKaydiServisi>();
 olusturucu.Services.AddScoped<IRandevuServisi, RandevuServisi>();
 olusturucu.Services.AddScoped<IRaporApiServisi, RaporApiServisi>();
 olusturucu.Services.AddScoped<IMcpKimlikBaglami, McpKimlikBaglami>();
+olusturucu.Services.AddScoped<IMcpSorguServisi, McpSorguServisi>();
+olusturucu.Services.AddScoped<McpOkumaAraclari>();
 
 olusturucu.Services.AddAuthorization(secenekler =>
 {
@@ -125,7 +128,7 @@ olusturucu.Services
         };
     })
     .WithHttpTransport()
-    .WithToolsFromAssembly();
+    .WithTools<McpOkumaAraclari>();
 
 olusturucu.Services.AddControllersWithViews()
     .ConfigureApiBehaviorOptions(secenekler =>

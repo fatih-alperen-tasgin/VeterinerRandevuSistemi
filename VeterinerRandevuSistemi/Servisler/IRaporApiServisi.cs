@@ -104,6 +104,15 @@ public interface IRaporApiServisi
         bool veterinerMi = false,
         CancellationToken iptalBelirteci = default);
 
+    Task<SayfaliSonucDto<RandevuDto>> RandevulariGetirAsync(
+        SayfalamaParametreDto? sayfalama,
+        RaporFiltreDto? filtre,
+        string? durum,
+        string? kullaniciId,
+        bool tumKayitlaraYetkiliMi,
+        bool veterinerMi = false,
+        CancellationToken iptalBelirteci = default);
+
     Task<KayitErisimSonucu<RandevuDto>> RandevuGetirAsync(
         int id,
         string? kullaniciId,

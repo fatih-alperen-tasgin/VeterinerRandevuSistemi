@@ -419,9 +419,28 @@ public class RaporApiServisi : IRaporApiServisi
         return KayitErisimSonucu<AsiKaydiDto>.Basarili(kayit.Dto);
     }
 
+    public Task<SayfaliSonucDto<RandevuDto>> RandevulariGetirAsync(
+        SayfalamaParametreDto? sayfalama,
+        RaporFiltreDto? filtre,
+        string? kullaniciId,
+        bool tumKayitlaraYetkiliMi,
+        bool veterinerMi = false,
+        CancellationToken iptalBelirteci = default)
+    {
+        return RandevulariGetirAsync(
+            sayfalama,
+            filtre,
+            durum: null,
+            kullaniciId,
+            tumKayitlaraYetkiliMi,
+            veterinerMi,
+            iptalBelirteci);
+    }
+
     public async Task<SayfaliSonucDto<RandevuDto>> RandevulariGetirAsync(
         SayfalamaParametreDto? sayfalama,
         RaporFiltreDto? filtre,
+        string? durum,
         string? kullaniciId,
         bool tumKayitlaraYetkiliMi,
         bool veterinerMi = false,
@@ -440,6 +459,12 @@ public class RaporApiServisi : IRaporApiServisi
         }
 
         IQueryable<Randevu> sorgu = RandevuFiltresiUygula(_baglam.Randevular.AsNoTracking(), filtre);
+
+        if (!string.IsNullOrWhiteSpace(durum))
+        {
+            string temizDurum = durum.Trim();
+            sorgu = sorgu.Where(r => r.Durum == temizDurum);
+        }
 
         if (!tumKayitlaraYetkiliMi)
         {

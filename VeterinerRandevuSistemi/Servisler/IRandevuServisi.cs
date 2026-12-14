@@ -20,7 +20,8 @@ public interface IRandevuServisi
         int hizmetId,
         int veterinerHekimId,
         DateTime randevuTarihi,
-        string kullaniciId);
+        string kullaniciId,
+        bool yoneticiMi = false);
     Task<ServisSonucu<Randevu>> DegisiklikTalebiOlusturAsync(
         int randevuId,
         int talepEdilenHizmetId,
@@ -47,6 +48,12 @@ public interface IRandevuServisi
     Task<ServisSonucu<Randevu>> MuayeneNotuGuncelleAsync(
         int randevuId,
         string muayeneNotu,
+        string kullaniciId,
+        bool yoneticiMi = false);
+    Task<ServisSonucu<Randevu>> DurumVeMuayeneNotuGuncelleAsync(
+        int randevuId,
+        string yeniDurum,
+        string? muayeneNotu,
         string kullaniciId,
         bool yoneticiMi = false);
     Task<ServisSonucu> SilAsync(int randevuId, string kullaniciId, bool yoneticiMi = false);

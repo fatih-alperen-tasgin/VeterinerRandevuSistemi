@@ -104,7 +104,9 @@ olusturucu.Services.AddScoped<IRandevuServisi, RandevuServisi>();
 olusturucu.Services.AddScoped<IRaporApiServisi, RaporApiServisi>();
 olusturucu.Services.AddScoped<IMcpKimlikBaglami, McpKimlikBaglami>();
 olusturucu.Services.AddScoped<IMcpSorguServisi, McpSorguServisi>();
+olusturucu.Services.AddScoped<IMcpIslemServisi, McpIslemServisi>();
 olusturucu.Services.AddScoped<McpOkumaAraclari>();
+olusturucu.Services.AddScoped<McpYazmaAraclari>();
 
 olusturucu.Services.AddAuthorization(secenekler =>
 {
@@ -128,7 +130,8 @@ olusturucu.Services
         };
     })
     .WithHttpTransport()
-    .WithTools<McpOkumaAraclari>();
+    .WithTools<McpOkumaAraclari>()
+    .WithTools<McpYazmaAraclari>();
 
 olusturucu.Services.AddControllersWithViews()
     .ConfigureApiBehaviorOptions(secenekler =>

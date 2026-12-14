@@ -244,19 +244,20 @@ public class RandevuServisi : IRandevuServisi
         int hizmetId,
         int veterinerHekimId,
         DateTime randevuTarihi,
-        string kullaniciId)
+        string kullaniciId,
+        bool yoneticiMi = false)
     {
         if (randevuId <= 0)
         {
-            return ServisSonucu<Randevu>.Hata("Geçersiz randevu kimliği.");
+            return ServisSonucu<Randevu>.Hata("Gecersiz randevu kimligi.");
         }
 
-        if (string.IsNullOrWhiteSpace(kullaniciId))
+        if (!yoneticiMi && string.IsNullOrWhiteSpace(kullaniciId))
         {
-            return ServisSonucu<Randevu>.Hata("Kullanıcı kimliği doğrulanamadı.");
+            return ServisSonucu<Randevu>.Hata("Kullanici kimligi dogrulanamadi.");
         }
 
-        string temizKullaniciId = kullaniciId.Trim();
+        string temizKullaniciId = kullaniciId?.Trim() ?? string.Empty;
 
         Randevu? mevcut = await _baglam.Randevular
             .Include(r => r.EvcilHayvan)
@@ -264,23 +265,28 @@ public class RandevuServisi : IRandevuServisi
 
         if (mevcut == null)
         {
-            return ServisSonucu<Randevu>.Hata("Düzenlenecek randevu bulunamadı.");
+            return ServisSonucu<Randevu>.Hata("Duzenlenecek randevu bulunamadi.");
         }
 
-        if (mevcut.EvcilHayvan == null || mevcut.EvcilHayvan.SahipKullaniciId != temizKullaniciId)
+        if (!yoneticiMi && (mevcut.EvcilHayvan == null || mevcut.EvcilHayvan.SahipKullaniciId != temizKullaniciId))
         {
-            return ServisSonucu<Randevu>.Hata("Sadece kendi randevularınızı düzenleyebilirsiniz.");
+            return ServisSonucu<Randevu>.Hata("Sadece kendi randevularinizi duzenleyebilirsiniz.");
+        }
+
+        if (!yoneticiMi && !string.IsNullOrWhiteSpace(mevcut.MuayeneNotu))
+        {
+            return ServisSonucu<Randevu>.Hata("Muayene notu girilmis randevular uye tarafindan duzenlenemez.");
         }
 
         if (mevcut.Durum != DurumBekliyor)
         {
-            return ServisSonucu<Randevu>.Hata("Yalnızca 'Bekliyor' durumundaki randevular doğrudan düzenlenebilir.");
+            return ServisSonucu<Randevu>.Hata("Yalnizca 'Bekliyor' durumundaki randevular dogrudan duzenlenebilir.");
         }
 
         ServisSonucu<EvcilHayvan> hayvanSonucu = await EvcilHayvanSahipliginiDogrulaAsync(
             evcilHayvanId,
             temizKullaniciId,
-            yoneticiMi: false);
+            yoneticiMi);
 
         if (!hayvanSonucu.Basarili || hayvanSonucu.Veri == null)
         {
@@ -648,6 +654,61 @@ public class RandevuServisi : IRandevuServisi
 
         await _baglam.SaveChangesAsync();
         return ServisSonucu<Randevu>.Basari(mevcut, "Muayene notu kaydedildi.");
+    }
+
+    public async Task<ServisSonucu<Randevu>> DurumVeMuayeneNotuGuncelleAsync(
+        int randevuId,
+        string yeniDurum,
+        string? muayeneNotu,
+        string kullaniciId,
+        bool yoneticiMi = false)
+    {
+        if (randevuId <= 0 || string.IsNullOrWhiteSpace(yeniDurum))
+        {
+            return ServisSonucu<Randevu>.Hata("Gecersiz randevu veya durum bilgisi.");
+        }
+
+        if (!yoneticiMi && string.IsNullOrWhiteSpace(kullaniciId))
+        {
+            return ServisSonucu<Randevu>.Hata("Kullanici kimligi dogrulanamadi.");
+        }
+
+        string temizDurum = yeniDurum.Trim();
+        if (!GecerliDurumlar.Contains(temizDurum))
+        {
+            return ServisSonucu<Randevu>.Hata("Gecersiz randevu durumu.");
+        }
+
+        string? temizNot = string.IsNullOrWhiteSpace(muayeneNotu) ? null : muayeneNotu.Trim();
+        if (temizNot != null && temizNot.Length > 1000)
+        {
+            return ServisSonucu<Randevu>.Hata("Muayene notu en fazla 1000 karakter olabilir.");
+        }
+
+        string temizKullaniciId = kullaniciId?.Trim() ?? string.Empty;
+
+        Randevu? mevcut = await _baglam.Randevular
+            .Include(r => r.VeterinerHekim)
+            .FirstOrDefaultAsync(r => r.Id == randevuId);
+
+        if (mevcut == null)
+        {
+            return ServisSonucu<Randevu>.Hata("Randevu bulunamadi.");
+        }
+
+        if (!yoneticiMi && (mevcut.VeterinerHekim == null || mevcut.VeterinerHekim.KullaniciId != temizKullaniciId))
+        {
+            return ServisSonucu<Randevu>.Hata("Sadece kendi randevularinizin durumunu ve muayene notunu guncelleyebilirsiniz.");
+        }
+
+        mevcut.Durum = temizDurum;
+        if (temizNot != null)
+        {
+            mevcut.MuayeneNotu = temizNot;
+        }
+
+        await _baglam.SaveChangesAsync();
+        return ServisSonucu<Randevu>.Basari(mevcut, $"Randevu durumu '{temizDurum}' olarak guncellendi.");
     }
 
     public async Task<ServisSonucu> SilAsync(int randevuId, string kullaniciId, bool yoneticiMi = false)

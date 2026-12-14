@@ -3,7 +3,6 @@
     bool yoneticiMi = girisYapildiMi && User.IsInRole(VeriBaslatici.RolAdmin);
     bool veterinerMi = girisYapildiMi && User.IsInRole(VeriBaslatici.RolVeteriner);
     bool uyeMi = girisYapildiMi && User.IsInRole(VeriBaslatici.RolUye);
-
     string rolEtiketi = yoneticiMi
         ? "Yönetici"
         : veterinerMi
@@ -11,12 +10,18 @@
             : uyeMi
                 ? "Üye"
                 : "Kullanıcı";
-
     string rolRozetSinifi = yoneticiMi
-        ? "bg-danger"
+        ? "vrs-rol-rozet-admin"
         : veterinerMi
-            ? "bg-info text-dark"
-            : "bg-success";
+            ? "vrs-rol-rozet-veteriner"
+            : "vrs-rol-rozet-uye";
+
+    string aktifController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    string aktifAction = ViewContext.RouteData.Values["action"]?.ToString() ?? string.Empty;
+
+    bool AktifMi(string controller, string? action = null) =>
+        string.Equals(aktifController, controller, StringComparison.OrdinalIgnoreCase) &&
+        (string.IsNullOrEmpty(action) || string.Equals(aktifAction, action, StringComparison.OrdinalIgnoreCase));
 }
 <!DOCTYPE html>
 <html lang="tr">
@@ -29,81 +34,113 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/VeterinerRandevuSistemi.styles.css" asp-append-version="true" />
 </head>
-<body>
-    <header>
-        <nav class="navbar navbar-expand-lg navbar-dark bg-primary border-bottom shadow-sm mb-3">
+<body class="vrs-govde">
+    <a class="visually-hidden-focusable vrs-atla-link" href="#ana-icerik">Ana içeriğe geç</a>
+
+    <header class="vrs-ust-alan sticky-top">
+        <nav class="navbar navbar-expand-lg navbar-dark vrs-navbar" aria-label="Ana gezinme">
             <div class="container">
-                <a class="navbar-brand fw-bold" asp-area="" asp-controller="Home" asp-action="Index">
-                    Veteriner Randevu Sistemi
+                <a class="navbar-brand vrs-marka d-inline-flex align-items-center gap-2" asp-area="" asp-controller="Home" asp-action="Index">
+                    <span class="vrs-marka-ikon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 5v14M5 12h14" />
+                        </svg>
+                    </span>
+                    <span>Veteriner Randevu Sistemi</span>
                 </a>
-                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#anaMenu"
+                <button class="navbar-toggler vrs-menu-buton" type="button" data-bs-toggle="collapse" data-bs-target="#anaMenu"
                         aria-controls="anaMenu" aria-expanded="false" aria-label="Menüyü aç/kapat">
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="navbar-collapse collapse" id="anaMenu">
-                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                    <ul class="navbar-nav me-auto my-2 my-lg-0 gap-lg-1">
                         <li class="nav-item">
-                            <a class="nav-link" asp-area="" asp-controller="Home" asp-action="Index">Ana Sayfa</a>
+                            <a class="nav-link vrs-nav-link @(AktifMi("Home", "Index") ? "active" : string.Empty)"
+                               aria-current="@(AktifMi("Home", "Index") ? "page" : null)"
+                               asp-area="" asp-controller="Home" asp-action="Index">Ana Sayfa</a>
                         </li>
-
                         @if (yoneticiMi)
                         {
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Klinik" asp-action="Index">Klinikler</a>
+                                <a class="nav-link vrs-nav-link @(AktifMi("Klinik") ? "active" : string.Empty)"
+                                   aria-current="@(AktifMi("Klinik") ? "page" : null)"
+                                   asp-controller="Klinik" asp-action="Index">Klinikler</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Hizmet" asp-action="Index">Hizmetler</a>
+                                <a class="nav-link vrs-nav-link @(AktifMi("Hizmet") ? "active" : string.Empty)"
+                                   aria-current="@(AktifMi("Hizmet") ? "page" : null)"
+                                   asp-controller="Hizmet" asp-action="Index">Hizmetler</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="VeterinerHekim" asp-action="Index">Veteriner Hekimler</a>
+                                <a class="nav-link vrs-nav-link @(AktifMi("VeterinerHekim") ? "active" : string.Empty)"
+                                   aria-current="@(AktifMi("VeterinerHekim") ? "page" : null)"
+                                   asp-controller="VeterinerHekim" asp-action="Index">Veteriner Hekimler</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="AsiKaydi" asp-action="Index">Aşı Kayıtları</a>
+                                <a class="nav-link vrs-nav-link @(AktifMi("AsiKaydi") ? "active" : string.Empty)"
+                                   aria-current="@(AktifMi("AsiKaydi") ? "page" : null)"
+                                   asp-controller="AsiKaydi" asp-action="Index">Aşı Kayıtları</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Randevu" asp-action="Index">Randevular</a>
+                                <a class="nav-link vrs-nav-link @(AktifMi("Randevu") ? "active" : string.Empty)"
+                                   aria-current="@(AktifMi("Randevu") ? "page" : null)"
+                                   asp-controller="Randevu" asp-action="Index">Randevular</a>
                             </li>
                         }
                         else if (veterinerMi)
                         {
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Randevu" asp-action="Index">Randevularım</a>
+                                <a class="nav-link vrs-nav-link @(AktifMi("Randevu") ? "active" : string.Empty)"
+                                   aria-current="@(AktifMi("Randevu") ? "page" : null)"
+                                   asp-controller="Randevu" asp-action="Index">Randevularım</a>
                             </li>
                         }
                         else if (uyeMi)
                         {
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="EvcilHayvan" asp-action="Liste">Evcil Hayvanlarım</a>
+                                <a class="nav-link vrs-nav-link @(AktifMi("EvcilHayvan") ? "active" : string.Empty)"
+                                   aria-current="@(AktifMi("EvcilHayvan") ? "page" : null)"
+                                   asp-controller="EvcilHayvan" asp-action="Liste">Evcil Hayvanlarım</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="AsiKaydi" asp-action="Index">Aşı Takvimi</a>
+                                <a class="nav-link vrs-nav-link @(AktifMi("AsiKaydi") ? "active" : string.Empty)"
+                                   aria-current="@(AktifMi("AsiKaydi") ? "page" : null)"
+                                   asp-controller="AsiKaydi" asp-action="Index">Aşı Takvimi</a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link" asp-controller="Randevu" asp-action="Index">Randevularım</a>
+                                <a class="nav-link vrs-nav-link @(AktifMi("Randevu") ? "active" : string.Empty)"
+                                   aria-current="@(AktifMi("Randevu") ? "page" : null)"
+                                   asp-controller="Randevu" asp-action="Index">Randevularım</a>
                             </li>
                         }
                     </ul>
 
-                    <ul class="navbar-nav align-items-lg-center gap-2">
+                    <ul class="navbar-nav align-items-lg-center gap-2 vrs-kullanici-alan">
                         @if (girisYapildiMi)
                         {
-                            <li class="nav-item d-flex align-items-center gap-2 text-white">
-                                <span class="badge @rolRozetSinifi">@rolEtiketi</span>
-                                <span class="small">@User.Identity?.Name</span>
+                            <li class="nav-item">
+                                <div class="vrs-kullanici-kart d-inline-flex align-items-center gap-2">
+                                    <span class="badge vrs-rol-rozet @rolRozetSinifi">@rolEtiketi</span>
+                                    <span class="vrs-kullanici-ad small">@User.Identity?.Name</span>
+                                </div>
                             </li>
                             <li class="nav-item">
                                 <form asp-controller="Hesap" asp-action="Cikis" method="post" asp-antiforgery="true" class="d-inline">
-                                    <button type="submit" class="btn btn-outline-light btn-sm">Çıkış Yap</button>
+                                    <button type="submit" class="btn btn-outline-light btn-sm vrs-cikis-buton">Çıkış Yap</button>
                                 </form>
                             </li>
                         }
                         else
                         {
                             <li class="nav-item">
-                                <a class="btn btn-outline-light btn-sm" asp-controller="Hesap" asp-action="Giris">Giriş Yap</a>
+                                <a class="btn btn-outline-light btn-sm @(AktifMi("Hesap", "Giris") ? "active" : string.Empty)"
+                                   aria-current="@(AktifMi("Hesap", "Giris") ? "page" : null)"
+                                   asp-controller="Hesap" asp-action="Giris">Giriş Yap</a>
                             </li>
                             <li class="nav-item">
-                                <a class="btn btn-light btn-sm text-primary fw-semibold" asp-controller="Hesap" asp-action="Kayit">Üye Ol</a>
+                                <a class="btn btn-light btn-sm vrs-kayit-buton fw-semibold @(AktifMi("Hesap", "Kayit") ? "active" : string.Empty)"
+                                   aria-current="@(AktifMi("Hesap", "Kayit") ? "page" : null)"
+                                   asp-controller="Hesap" asp-action="Kayit">Üye Ol</a>
                             </li>
                         }
                     </ul>
@@ -112,48 +149,49 @@
         </nav>
     </header>
 
-    <div class="container">
-        @if (TempData["BasariMesaji"] is string basariMesaji && !string.IsNullOrWhiteSpace(basariMesaji))
-        {
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-                @basariMesaji
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
-            </div>
-        }
+    <div class="container vrs-icerik-kapsayici">
+        <div class="vrs-bildirim-alani" aria-live="polite">
+            @if (TempData["BasariMesaji"] is string basariMesaji && !string.IsNullOrWhiteSpace(basariMesaji))
+            {
+                <div class="alert alert-success vrs-uyari vrs-uyari-basari alert-dismissible fade show" role="status">
+                    <div class="vrs-uyari-metin">@basariMesaji</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Bildirimi kapat"></button>
+                </div>
+            }
+            @if (TempData["HataMesaji"] is string hataMesaji && !string.IsNullOrWhiteSpace(hataMesaji))
+            {
+                <div class="alert alert-danger vrs-uyari vrs-uyari-hata alert-dismissible fade show" role="alert">
+                    <div class="vrs-uyari-metin">@hataMesaji</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Hata mesajını kapat"></button>
+                </div>
+            }
+            @if (TempData["UyariMesaji"] is string uyariMesaji && !string.IsNullOrWhiteSpace(uyariMesaji))
+            {
+                <div class="alert alert-warning vrs-uyari vrs-uyari-uyari alert-dismissible fade show" role="alert">
+                    <div class="vrs-uyari-metin">@uyariMesaji</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Uyarıyı kapat"></button>
+                </div>
+            }
+            @if (TempData["BilgiMesaji"] is string bilgiMesaji && !string.IsNullOrWhiteSpace(bilgiMesaji))
+            {
+                <div class="alert alert-info vrs-uyari vrs-uyari-bilgi alert-dismissible fade show" role="status">
+                    <div class="vrs-uyari-metin">@bilgiMesaji</div>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Bilgi mesajını kapat"></button>
+                </div>
+            }
+        </div>
 
-        @if (TempData["HataMesaji"] is string hataMesaji && !string.IsNullOrWhiteSpace(hataMesaji))
-        {
-            <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                @hataMesaji
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
-            </div>
-        }
-
-        @if (TempData["UyariMesaji"] is string uyariMesaji && !string.IsNullOrWhiteSpace(uyariMesaji))
-        {
-            <div class="alert alert-warning alert-dismissible fade show" role="alert">
-                @uyariMesaji
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
-            </div>
-        }
-
-        @if (TempData["BilgiMesaji"] is string bilgiMesaji && !string.IsNullOrWhiteSpace(bilgiMesaji))
-        {
-            <div class="alert alert-info alert-dismissible fade show" role="alert">
-                @bilgiMesaji
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
-            </div>
-        }
-
-        <main role="main" class="pb-4">
+        <main id="ana-icerik" role="main" class="vrs-ana-icerik" tabindex="-1">
             @RenderBody()
         </main>
     </div>
 
-    <footer class="border-top footer text-muted">
-        <div class="container d-flex justify-content-between align-items-center flex-wrap py-2">
-            <span>&copy; 2026 - Veteriner Kliniği Randevu ve Hasta Takip Sistemi</span>
-            <a asp-area="" asp-controller="Home" asp-action="Privacy" class="text-decoration-none">Gizlilik</a>
+    <footer class="vrs-alt-bilgi mt-auto">
+        <div class="container d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+            <span class="small">&copy; 2026 - Veteriner Kliniği Randevu ve Hasta Takip Sistemi</span>
+            <a asp-area="" asp-controller="Home" asp-action="Privacy"
+               class="vrs-alt-link small text-decoration-none @(AktifMi("Home", "Privacy") ? "active" : string.Empty)"
+               aria-current="@(AktifMi("Home", "Privacy") ? "page" : null)">Gizlilik</a>
         </div>
     </footer>
 

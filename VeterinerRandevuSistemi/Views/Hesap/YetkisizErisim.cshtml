@@ -3,24 +3,26 @@
     string? istenenAdres = ViewData["IstenenAdres"] as string;
 }
 
-<div class="row justify-content-center mt-5">
+<div class="row justify-content-center py-4">
     <div class="col-md-8 col-lg-6">
-        <div class="card border-danger shadow-sm">
-            <div class="card-header bg-danger text-white py-3">
-                <h1 class="h4 mb-0">Erişim Yetkiniz Bulunmuyor</h1>
-            </div>
-            <div class="card-body p-4 text-center">
-                <p class="lead mb-3">
+        <div class="card vrs-kart vrs-kart-tehlike text-center">
+            <div class="card-body p-4 p-md-5">
+                <div class="vrs-ozellik-ikon vrs-ozellik-ikon-hata mb-3" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                </div>
+                <h1 class="h4 mb-2">Erişim Yetkiniz Bulunmuyor</h1>
+                <p class="text-muted mb-3">
                     Bu sayfayı görüntülemek veya bu işlemi gerçekleştirmek için gerekli yetkiye sahip değilsiniz.
                 </p>
-
                 @if (!string.IsNullOrWhiteSpace(istenenAdres))
                 {
                     <p class="text-muted small mb-4">
                         Erişmeye çalıştığınız adres: <code>@istenenAdres</code>
                     </p>
                 }
-
                 <div class="d-flex justify-content-center gap-2 flex-wrap">
                     <a asp-controller="Home" asp-action="Index" class="btn btn-primary">Ana Sayfaya Dön</a>
                     @if (User.Identity?.IsAuthenticated != true)

@@ -1,15 +1,16 @@
 @model RandevuMuayeneNotuViewModel
 
-<form asp-controller="Randevu" asp-action="MuayeneNotuGuncelle" method="post" novalidate>
+<form asp-controller="Randevu" asp-action="MuayeneNotuGuncelle" method="post" novalidate data-vrs-gonderim-metni="Kaydediliyor...">
     <input type="hidden" asp-for="RandevuId" />
-
-    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+    <div asp-validation-summary="ModelOnly" class="alert alert-danger vrs-uyari vrs-uyari-hata" role="alert"></div>
 
     <div class="mb-3">
-        <label asp-for="MuayeneNotu" class="form-label fw-semibold"></label>
-        <textarea asp-for="MuayeneNotu" class="form-control" rows="4"
+        <label asp-for="MuayeneNotu" class="form-label"></label>
+        <textarea asp-for="MuayeneNotu" class="form-control" rows="4" aria-describedby="muayeneNotuBilgi"
                   placeholder="Muayene bulguları, uygulanan işlemler ve öneriler..."></textarea>
-        <div class="form-text">Onaylı bir randevuya muayene notu kaydedildiğinde durum otomatik olarak 'Tamamlandı' olur.</div>
+        <div id="muayeneNotuBilgi" class="form-text">
+            Onaylı bir randevuya muayene notu kaydedildiğinde durum otomatik olarak 'Tamamlandı' olur.
+        </div>
         <span asp-validation-for="MuayeneNotu" class="text-danger small"></span>
     </div>
 

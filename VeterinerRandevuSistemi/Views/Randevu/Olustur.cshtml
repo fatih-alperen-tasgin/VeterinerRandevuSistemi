@@ -8,24 +8,30 @@
 
 <div class="row justify-content-center">
     <div class="col-lg-9">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-primary text-white py-3">
-                <h1 class="h5 mb-0">Yeni Randevu Oluştur</h1>
+        <div class="vrs-sayfa-baslik">
+            <div>
+                <h1 class="h3 mb-1">Yeni Randevu Oluştur</h1>
+                <p class="vrs-sayfa-alt-metin">Evcil hayvanınızı, kliniği, hizmeti ve uygun zaman dilimini seçerek randevu talebi oluşturun.</p>
             </div>
-            <div class="card-body p-4">
-                <form asp-action="Olustur" method="post" novalidate>
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <a asp-action="Index" class="btn btn-outline-secondary">Randevularım</a>
+        </div>
 
+        <div class="card vrs-kart vrs-form-kart">
+            <div class="card-body p-4">
+                <form asp-action="Olustur" method="post" novalidate data-vrs-gonderim-metni="Randevu oluşturuluyor...">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger vrs-uyari vrs-uyari-hata" role="alert"></div>
+
+                    <h2 class="vrs-form-bolum-baslik">1. Hasta, Klinik ve Hizmet Seçimi</h2>
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
-                            <label asp-for="EvcilHayvanId" class="form-label fw-semibold"></label>
+                            <label asp-for="EvcilHayvanId" class="form-label"></label>
                             <select asp-for="EvcilHayvanId" asp-items="Model.EvcilHayvanlar" class="form-select">
                                 <option value="">Evcil hayvan seçiniz...</option>
                             </select>
                             <span asp-validation-for="EvcilHayvanId" class="text-danger small"></span>
                         </div>
                         <div class="col-md-6">
-                            <label asp-for="KlinikId" class="form-label fw-semibold"></label>
+                            <label asp-for="KlinikId" class="form-label"></label>
                             <select asp-for="KlinikId" asp-items="Model.Klinikler" class="form-select">
                                 <option value="">Klinik seçiniz...</option>
                             </select>
@@ -33,16 +39,16 @@
                         </div>
                     </div>
 
-                    <div class="row g-3 mb-3">
+                    <div class="row g-3 mb-4">
                         <div class="col-md-6">
-                            <label asp-for="HizmetId" class="form-label fw-semibold"></label>
+                            <label asp-for="HizmetId" class="form-label"></label>
                             <select asp-for="HizmetId" asp-items="Model.Hizmetler" class="form-select">
                                 <option value="">Hizmet seçiniz...</option>
                             </select>
                             <span asp-validation-for="HizmetId" class="text-danger small"></span>
                         </div>
                         <div class="col-md-6">
-                            <label asp-for="VeterinerHekimId" class="form-label fw-semibold"></label>
+                            <label asp-for="VeterinerHekimId" class="form-label"></label>
                             <select asp-for="VeterinerHekimId" asp-items="Model.VeterinerHekimler" class="form-select">
                                 <option value="">Veteriner hekim seçiniz...</option>
                             </select>
@@ -50,34 +56,33 @@
                         </div>
                     </div>
 
+                    <h2 class="vrs-form-bolum-baslik">2. Tarih ve Saat Seçimi</h2>
                     <div class="row g-3 mb-3">
                         <div class="col-md-6">
-                            <label asp-for="RandevuTarihi" class="form-label fw-semibold"></label>
+                            <label asp-for="RandevuTarihi" class="form-label"></label>
                             <input asp-for="RandevuTarihi" type="date" asp-format="{0:yyyy-MM-dd}"
                                    min="@bugunStr" max="@enIleriTarihStr" class="form-control" />
                             <span asp-validation-for="RandevuTarihi" class="text-danger small"></span>
                         </div>
                         <div class="col-md-6">
-                            <label asp-for="RandevuSaati" class="form-label fw-semibold"></label>
-                            <input asp-for="RandevuSaati" type="time" asp-format="{0:HH:mm}" class="form-control" />
-                            <div class="form-text">Seçtiğiniz saat hekimin çalışma aralığında olmalıdır.</div>
+                            <label asp-for="RandevuSaati" class="form-label"></label>
+                            <input asp-for="RandevuSaati" type="time" asp-format="{0:HH:mm}" class="form-control" aria-describedby="randevuSaatiYardim" />
+                            <div id="randevuSaatiYardim" class="form-text">Seçtiğiniz saat hekimin çalışma aralığında olmalıdır.</div>
                             <span asp-validation-for="RandevuSaati" class="text-danger small"></span>
                         </div>
                     </div>
 
-                    <div class="card bg-light border mb-4">
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h2 class="h6 fw-bold mb-0">Uygun Randevu Saatleri</h2>
-                                <span class="small text-muted">Tıklayarak hızlıca saat seçebilirsiniz</span>
-                            </div>
-                            <div id="uygunSaatlerAlani" class="d-flex flex-wrap gap-2 small text-muted">
-                                Uygun saatleri görmek için hizmet ve tarih seçiniz.
-                            </div>
+                    <div class="vrs-saat-kutusu mb-4">
+                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+                            <h3 class="h6 mb-0">Uygun Randevu Saatleri</h3>
+                            <span class="small text-muted">Tıklayarak hızlıca saat seçebilirsiniz</span>
+                        </div>
+                        <div id="uygunSaatlerAlani" class="d-flex flex-wrap gap-2 small text-muted" aria-live="polite">
+                            Uygun saatleri görmek için hizmet ve tarih seçiniz.
                         </div>
                     </div>
 
-                    <div class="d-flex justify-content-end gap-2">
+                    <div class="vrs-form-alt-islem">
                         <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
                         <button type="submit" class="btn btn-primary">Randevu Talebi Oluştur</button>
                     </div>
@@ -100,12 +105,10 @@
 
             function secenekleriDoldur(secimElemani, varsayilanMetin, veriler) {
                 secimElemani.textContent = '';
-
                 var bosSecenek = document.createElement('option');
                 bosSecenek.value = '';
                 bosSecenek.textContent = varsayilanMetin;
                 secimElemani.appendChild(bosSecenek);
-
                 veriler.forEach(function (oge) {
                     var secenek = document.createElement('option');
                     secenek.value = oge.id;
@@ -118,6 +121,16 @@
                 saatlerAlani.textContent = metin;
             }
 
+            function butonDurumunuGuncelle(aktifButon) {
+                saatlerAlani.querySelectorAll('button').forEach(function (b) {
+                    var secili = b === aktifButon;
+                    b.classList.toggle('btn-primary', secili);
+                    b.classList.toggle('text-white', secili);
+                    b.classList.toggle('btn-outline-primary', !secili);
+                    b.setAttribute('aria-pressed', secili ? 'true' : 'false');
+                });
+            }
+
             async function klinikSecenekleriniYukle() {
                 var klinikId = klinikSecim.value;
                 if (!klinikId) {
@@ -126,13 +139,11 @@
                     mesajGoster('Uygun saatleri görmek için önce klinik, hizmet ve tarih seçiniz.');
                     return;
                 }
-
                 try {
                     var yanit = await fetch('@Url.Action("KlinikSecenekleriGetir", "Randevu")?klinikId=' + encodeURIComponent(klinikId));
                     if (!yanit.ok) {
                         return;
                     }
-
                     var veri = await yanit.json();
                     secenekleriDoldur(hizmetSecim, 'Hizmet seçiniz...', veri.hizmetler || []);
                     secenekleriDoldur(hekimSecim, 'Veteriner hekim seçiniz...', veri.hekimler || []);
@@ -146,48 +157,42 @@
                 var hizmetId = hizmetSecim.value;
                 var tarih = tarihGirdi.value;
                 var hekimId = hekimSecim.value;
-
                 if (!hizmetId || !tarih) {
                     mesajGoster('Uygun saatleri görmek için hizmet ve tarih seçiniz.');
                     return;
                 }
-
                 mesajGoster('Uygun saatler kontrol ediliyor...');
-
                 var adres = '@Url.Action("UygunSaatleriGetir", "Randevu")?hizmetId=' + encodeURIComponent(hizmetId) +
                     '&tarih=' + encodeURIComponent(tarih);
                 if (hekimId) {
                     adres += '&veterinerHekimId=' + encodeURIComponent(hekimId);
                 }
-
                 try {
                     var yanit = await fetch(adres);
                     if (!yanit.ok) {
                         mesajGoster('Uygun saatler alınamadı.');
                         return;
                     }
-
                     var saatler = await yanit.json();
                     if (!saatler || saatler.length === 0) {
                         mesajGoster('Seçilen tarih ve kriterler için uygun randevu saati bulunamadı.');
                         return;
                     }
-
                     saatlerAlani.textContent = '';
                     saatler.forEach(function (slot) {
                         var buton = document.createElement('button');
                         buton.type = 'button';
-                        buton.className = 'btn btn-sm btn-outline-primary';
+                        var mevcutSeciliMi = saatGirdi.value === slot.baslangicSaati &&
+                            (!hekimSecim.value || hekimSecim.value === String(slot.veterinerHekimId));
+                        buton.className = mevcutSeciliMi
+                            ? 'btn btn-sm btn-primary text-white vrs-saat-buton'
+                            : 'btn btn-sm btn-outline-primary vrs-saat-buton';
+                        buton.setAttribute('aria-pressed', mevcutSeciliMi ? 'true' : 'false');
                         buton.textContent = slot.baslangicSaati + ' - ' + slot.bitisSaati + ' (' + slot.hekimAdSoyad + ')';
                         buton.addEventListener('click', function () {
                             hekimSecim.value = String(slot.veterinerHekimId);
                             saatGirdi.value = slot.baslangicSaati;
-                            saatlerAlani.querySelectorAll('button').forEach(function (b) {
-                                b.classList.remove('btn-primary', 'text-white');
-                                b.classList.add('btn-outline-primary');
-                            });
-                            buton.classList.remove('btn-outline-primary');
-                            buton.classList.add('btn-primary', 'text-white');
+                            butonDurumunuGuncelle(buton);
                         });
                         saatlerAlani.appendChild(buton);
                     });
@@ -208,7 +213,6 @@
             if (tarihGirdi) {
                 tarihGirdi.addEventListener('change', uygunSaatleriYukle);
             }
-
             if (hizmetSecim && hizmetSecim.value && tarihGirdi && tarihGirdi.value) {
                 uygunSaatleriYukle();
             }

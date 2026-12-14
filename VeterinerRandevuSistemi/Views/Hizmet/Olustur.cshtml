@@ -6,16 +6,22 @@
 
 <div class="row justify-content-center">
     <div class="col-lg-8">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-primary text-white py-3">
-                <h1 class="h5 mb-0">Yeni Hizmet Oluştur</h1>
+        <div class="vrs-sayfa-baslik">
+            <div>
+                <h1 class="h3 mb-1">Yeni Hizmet Oluştur</h1>
+                <p class="vrs-sayfa-alt-metin">Kliniğe bağlı yeni bir veterinerlik hizmeti, süresi ve ücretini tanımlayın.</p>
             </div>
-            <div class="card-body p-4">
-                <form asp-action="Olustur" method="post" novalidate>
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <a asp-action="Index" class="btn btn-outline-secondary">Hizmetler</a>
+        </div>
 
+        <div class="card vrs-kart vrs-form-kart">
+            <div class="card-body p-4">
+                <form asp-action="Olustur" method="post" novalidate data-vrs-gonderim-metni="Kaydediliyor...">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger vrs-uyari vrs-uyari-hata" role="alert"></div>
+
+                    <h2 class="vrs-form-bolum-baslik">1. Hizmet Bilgileri</h2>
                     <div class="mb-3">
-                        <label asp-for="KlinikId" class="form-label fw-semibold"></label>
+                        <label asp-for="KlinikId" class="form-label"></label>
                         <select asp-for="KlinikId" asp-items="Model.Klinikler" class="form-select">
                             <option value="">Klinik seçiniz...</option>
                         </select>
@@ -23,25 +29,26 @@
                     </div>
 
                     <div class="mb-3">
-                        <label asp-for="Ad" class="form-label fw-semibold"></label>
+                        <label asp-for="Ad" class="form-label"></label>
                         <input asp-for="Ad" class="form-control" placeholder="Örn: Genel Muayene, Karma Aşı" />
                         <span asp-validation-for="Ad" class="text-danger small"></span>
                     </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Aciklama" class="form-label fw-semibold"></label>
+                    <div class="mb-4">
+                        <label asp-for="Aciklama" class="form-label"></label>
                         <textarea asp-for="Aciklama" class="form-control" rows="2" placeholder="İsteğe bağlı hizmet açıklaması"></textarea>
                         <span asp-validation-for="Aciklama" class="text-danger small"></span>
                     </div>
 
+                    <h2 class="vrs-form-bolum-baslik">2. Süre ve Ücret</h2>
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
-                            <label asp-for="SureDakika" class="form-label fw-semibold"></label>
+                            <label asp-for="SureDakika" class="form-label"></label>
                             <input asp-for="SureDakika" type="number" min="1" max="480" class="form-control" />
                             <span asp-validation-for="SureDakika" class="text-danger small"></span>
                         </div>
                         <div class="col-md-6">
-                            <label asp-for="Ucret" class="form-label fw-semibold"></label>
+                            <label asp-for="Ucret" class="form-label"></label>
                             <input asp-for="Ucret" type="number" step="0.01" min="0.01"
                                    value="@(Model.Ucret > 0 ? Model.Ucret.ToString("0.##", CultureInfo.InvariantCulture) : "")"
                                    class="form-control" placeholder="Örn: 600" />
@@ -49,7 +56,7 @@
                         </div>
                     </div>
 
-                    <div class="d-flex justify-content-end gap-2">
+                    <div class="vrs-form-alt-islem">
                         <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
                         <button type="submit" class="btn btn-primary">Kaydet</button>
                     </div>

@@ -5,46 +5,53 @@
 
 <div class="row justify-content-center">
     <div class="col-lg-8">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-primary text-white py-3">
-                <h1 class="h5 mb-0">Yeni Klinik Oluştur</h1>
+        <div class="vrs-sayfa-baslik">
+            <div>
+                <h1 class="h3 mb-1">Yeni Klinik Oluştur</h1>
+                <p class="vrs-sayfa-alt-metin">Kliniğin iletişim bilgilerini ve günlük çalışma saatlerini tanımlayın.</p>
             </div>
-            <div class="card-body p-4">
-                <form asp-action="Olustur" method="post" novalidate>
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+            <a asp-action="Index" class="btn btn-outline-secondary">Klinikler</a>
+        </div>
 
+        <div class="card vrs-kart vrs-form-kart">
+            <div class="card-body p-4">
+                <form asp-action="Olustur" method="post" novalidate data-vrs-gonderim-metni="Kaydediliyor...">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger vrs-uyari vrs-uyari-hata" role="alert"></div>
+
+                    <h2 class="vrs-form-bolum-baslik">1. Klinik Bilgileri</h2>
                     <div class="mb-3">
-                        <label asp-for="Ad" class="form-label fw-semibold"></label>
+                        <label asp-for="Ad" class="form-label"></label>
                         <input asp-for="Ad" class="form-control" placeholder="Örn: Sakarya Pati Veteriner Kliniği" />
                         <span asp-validation-for="Ad" class="text-danger small"></span>
                     </div>
 
                     <div class="mb-3">
-                        <label asp-for="Adres" class="form-label fw-semibold"></label>
+                        <label asp-for="Adres" class="form-label"></label>
                         <textarea asp-for="Adres" class="form-control" rows="2" placeholder="Açık klinik adresi"></textarea>
                         <span asp-validation-for="Adres" class="text-danger small"></span>
                     </div>
 
-                    <div class="mb-3">
-                        <label asp-for="Telefon" class="form-label fw-semibold"></label>
+                    <div class="mb-4">
+                        <label asp-for="Telefon" class="form-label"></label>
                         <input asp-for="Telefon" class="form-control" placeholder="Örn: 0264 555 01 01" />
                         <span asp-validation-for="Telefon" class="text-danger small"></span>
                     </div>
 
+                    <h2 class="vrs-form-bolum-baslik">2. Çalışma Saatleri</h2>
                     <div class="row g-3 mb-4">
                         <div class="col-md-6">
-                            <label asp-for="AcilisSaati" class="form-label fw-semibold"></label>
+                            <label asp-for="AcilisSaati" class="form-label"></label>
                             <input asp-for="AcilisSaati" type="time" asp-format="{0:HH:mm}" class="form-control" />
                             <span asp-validation-for="AcilisSaati" class="text-danger small"></span>
                         </div>
                         <div class="col-md-6">
-                            <label asp-for="KapanisSaati" class="form-label fw-semibold"></label>
+                            <label asp-for="KapanisSaati" class="form-label"></label>
                             <input asp-for="KapanisSaati" type="time" asp-format="{0:HH:mm}" class="form-control" />
                             <span asp-validation-for="KapanisSaati" class="text-danger small"></span>
                         </div>
                     </div>
 
-                    <div class="d-flex justify-content-end gap-2">
+                    <div class="vrs-form-alt-islem">
                         <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
                         <button type="submit" class="btn btn-primary">Kaydet</button>
                     </div>

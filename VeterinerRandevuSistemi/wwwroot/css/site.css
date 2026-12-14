@@ -1,5 +1,56 @@
+/* ==========================================================================
+   VeterinerRandevuSistemi — Ortak Tasarım Sistemi ve UX Stilleri
+   ========================================================================== */
+
+:root {
+  /* Renk Paleti */
+  --vrs-ana: #0f766e;
+  --vrs-ana-koyu: #115e59;
+  --vrs-ana-acik: #f0fdfa;
+  --vrs-ana-kenar: #99f6e4;
+
+  --vrs-zemin: #f6f8fa;
+  --vrs-yuzey: #ffffff;
+  --vrs-yuzey-ikincil: #f8fafc;
+  --vrs-kenar: #e2e8f0;
+  --vrs-kenar-koyu: #cbd5e1;
+
+  --vrs-metin: #1e293b;
+  --vrs-metin-ikincil: #475569;
+  --vrs-metin-soluk: #64748b;
+
+  /* Durum Renkleri */
+  --vrs-basari: #15803d;
+  --vrs-basari-bg: #f0fdf4;
+  --vrs-hata: #b91c1c;
+  --vrs-hata-bg: #fef2f2;
+  --vrs-uyari: #b45309;
+  --vrs-uyari-bg: #fffbeb;
+  --vrs-bilgi: #0369a1;
+  --vrs-bilgi-bg: #f0f9ff;
+
+  /* Odak, Gölge ve Köşe Ölçeği */
+  --vrs-odak: #0d9488;
+  --vrs-yaricap-sm: 0.5rem;
+  --vrs-yaricap-md: 0.75rem;
+  --vrs-yaricap-lg: 1rem;
+  --vrs-golge-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --vrs-golge-md: 0 4px 14px rgba(15, 23, 42, 0.06);
+
+  /* Bootstrap 5 Tema Uyumu */
+  --bs-primary: #0f766e;
+  --bs-primary-rgb: 15, 118, 110;
+  --bs-link-color: #0f766e;
+  --bs-link-hover-color: #115e59;
+  --bs-body-bg: #f6f8fa;
+  --bs-body-color: #1e293b;
+  --bs-border-color: #e2e8f0;
+  --bs-font-sans-serif: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
 html {
-  font-size: 14px;
+  font-size: 15px;
+  min-height: 100%;
 }
 
 @media (min-width: 768px) {
@@ -8,28 +59,543 @@ html {
   }
 }
 
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+body.vrs-govde {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--vrs-zemin);
+  color: var(--vrs-metin);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
 }
 
-html {
-  position: relative;
-  min-height: 100%;
+/* Ana İçerik Yerleşimi */
+.vrs-icerik-kapsayici {
+  flex: 1 0 auto;
+  padding-top: 1.5rem;
+  padding-bottom: 2.5rem;
 }
 
-body {
-  margin-bottom: 60px;
+.vrs-ana-icerik:focus {
+  outline: none;
 }
 
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
+/* Klavye ile Ana İçeriğe Atlama Bağlantısı */
+.vrs-atla-link {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 2000;
+  background-color: var(--vrs-ana-koyu);
+  color: #ffffff;
+  padding: 0.5rem 0.9rem;
+  border-radius: var(--vrs-yaricap-sm);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+/* Tipografi Hiyerarşisi */
+h1, .h1,
+h2, .h2,
+h3, .h3,
+h4, .h4 {
+  color: var(--vrs-metin);
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+
+h1, .h1 {
+  font-size: 1.75rem;
+}
+
+h2, .h2 {
+  font-size: 1.45rem;
+}
+
+h3, .h3 {
+  font-size: 1.2rem;
+}
+
+/* Erişilebilirlik — Klavye Odak Görünürlüğü */
+a:focus-visible,
+button:focus-visible,
+.btn:focus-visible,
+.nav-link:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible {
+  outline: 2px solid var(--vrs-odak);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 0.2rem rgba(15, 118, 110, 0.2);
+}
+
+.vrs-navbar a:focus-visible,
+.vrs-navbar button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+/* Bootstrap Buton Uyumu */
+.btn {
+  border-radius: var(--vrs-yaricap-sm);
+  font-weight: 500;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--vrs-ana);
+  --bs-btn-border-color: var(--vrs-ana);
+  --bs-btn-hover-bg: var(--vrs-ana-koyu);
+  --bs-btn-hover-border-color: var(--vrs-ana-koyu);
+  --bs-btn-active-bg: #134e4a;
+  --bs-btn-active-border-color: #134e4a;
+  --bs-btn-disabled-bg: #5eead4;
+  --bs-btn-disabled-border-color: #5eead4;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: var(--vrs-ana);
+  --bs-btn-border-color: var(--vrs-ana);
+  --bs-btn-hover-bg: var(--vrs-ana);
+  --bs-btn-hover-border-color: var(--vrs-ana);
+  --bs-btn-active-bg: var(--vrs-ana-koyu);
+  --bs-btn-active-border-color: var(--vrs-ana-koyu);
+}
+
+/* Bildirimler (TempData Uyarıları) */
+.vrs-bildirim-alani:not(:empty) {
+  margin-bottom: 1.25rem;
+}
+
+.vrs-uyari {
+  border: 1px solid var(--vrs-kenar);
+  border-left-width: 4px;
+  border-radius: var(--vrs-yaricap-md);
+  box-shadow: var(--vrs-golge-sm);
+  padding: 0.85rem 2.75rem 0.85rem 1rem;
+  font-size: 0.95rem;
+}
+
+.vrs-uyari-basari {
+  background-color: var(--vrs-basari-bg);
+  border-color: #bbf7d0;
+  border-left-color: var(--vrs-basari);
+  color: #14532d;
+}
+
+.vrs-uyari-hata {
+  background-color: var(--vrs-hata-bg);
+  border-color: #fecaca;
+  border-left-color: var(--vrs-hata);
+  color: #7f1d1d;
+}
+
+.vrs-uyari-uyari {
+  background-color: var(--vrs-uyari-bg);
+  border-color: #fde68a;
+  border-left-color: var(--vrs-uyari);
+  color: #78350f;
+}
+
+.vrs-uyari-bilgi {
+  background-color: var(--vrs-bilgi-bg);
+  border-color: #bae6fd;
+  border-left-color: var(--vrs-bilgi);
+  color: #0c4a6e;
+}
+
+/* Ortak Sayfa Başlığı, Kart, Tablo ve Boş Durum Bileşenleri */
+.vrs-sayfa-baslik {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.vrs-sayfa-alt-metin {
+  color: var(--vrs-metin-soluk);
+  font-size: 0.9375rem;
+  margin-bottom: 0;
+}
+
+.card,
+.vrs-kart {
+  background-color: var(--vrs-yuzey);
+  border: 1px solid var(--vrs-kenar);
+  border-radius: var(--vrs-yaricap-md);
+  box-shadow: var(--vrs-golge-sm);
+}
+
+.card-header {
+  background-color: var(--vrs-yuzey-ikincil);
+  border-bottom: 1px solid var(--vrs-kenar);
+  font-weight: 600;
+}
+
+.vrs-tablo-kapsayici {
+  background-color: var(--vrs-yuzey);
+  border: 1px solid var(--vrs-kenar);
+  border-radius: var(--vrs-yaricap-md);
+  box-shadow: var(--vrs-golge-sm);
+  overflow: hidden;
+}
+
+.table {
+  --bs-table-hover-bg: #f8fafc;
+  margin-bottom: 0;
+}
+
+.table > thead th {
+  background-color: var(--vrs-yuzey-ikincil);
+  color: var(--vrs-metin-ikincil);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  border-bottom: 1px solid var(--vrs-kenar);
+  padding: 0.8rem 1rem;
+  white-space: nowrap;
+}
+
+.table > tbody td {
+  padding: 0.85rem 1rem;
+  vertical-align: middle;
+  border-color: var(--vrs-kenar);
+}
+
+.vrs-bos-durum {
+  text-align: center;
+  padding: 2.5rem 1.5rem;
+  color: var(--vrs-metin-soluk);
+}
+
+/* Durum Rozetleri */
+.vrs-durum-rozet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.vrs-durum-basari {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.vrs-durum-uyari {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.vrs-durum-hata {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.vrs-durum-bilgi {
+  background-color: #e0f2fe;
+  color: #075985;
+}
+
+.vrs-durum-notr {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+
+/* Formlar ve Doğrulama */
+.form-label {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--vrs-metin);
+  margin-bottom: 0.35rem;
+}
+
+.form-control,
+.form-select {
+  border-color: var(--vrs-kenar-koyu);
+  border-radius: var(--vrs-yaricap-sm);
+  padding: 0.5rem 0.75rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--vrs-ana);
+  box-shadow: 0 0 0 0.2rem rgba(15, 118, 110, 0.16);
+}
+
+.form-floating > .form-control-plaintext::placeholder,
+.form-floating > .form-control::placeholder {
   color: var(--bs-secondary-color);
   text-align: end;
 }
 
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
+.form-floating > .form-control-plaintext:focus::placeholder,
+.form-floating > .form-control:focus::placeholder {
   text-align: start;
 }
 
 .validation-summary-valid {
   display: none;
+}
+
+.validation-summary-errors {
+  background-color: var(--vrs-hata-bg);
+  border: 1px solid #fecaca;
+  border-left: 4px solid var(--vrs-hata);
+  border-radius: var(--vrs-yaricap-sm);
+  color: #7f1d1d;
+  padding: 0.75rem 1rem;
+  margin-bottom: 1rem;
+  font-size: 0.9rem;
+}
+
+.validation-summary-errors ul {
+  margin-bottom: 0;
+  padding-left: 1.2rem;
+}
+
+.field-validation-error {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+  color: var(--vrs-hata);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ==========================================================================
+   Adım 2 — Ana Sayfa, Liste ve Kart Görünümü Bileşenleri
+   ========================================================================== */
+
+.vrs-hero {
+  background: linear-gradient(135deg, #ffffff 0%, var(--vrs-ana-acik) 100%);
+  border: 1px solid var(--vrs-kenar);
+  border-radius: var(--vrs-yaricap-lg);
+  box-shadow: var(--vrs-golge-sm);
+}
+
+.vrs-karsilama-bandi {
+  background-color: var(--vrs-yuzey);
+  border: 1px solid var(--vrs-kenar);
+  border-radius: var(--vrs-yaricap-md);
+  padding: 1rem 1.25rem;
+}
+
+.vrs-ozellik-ikon {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: var(--vrs-yaricap-md);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vrs-ozellik-ikon-ana {
+  background-color: var(--vrs-ana-acik);
+  color: var(--vrs-ana);
+}
+
+.vrs-ozellik-ikon-basari {
+  background-color: var(--vrs-basari-bg);
+  color: var(--vrs-basari);
+}
+
+.vrs-ozellik-ikon-bilgi {
+  background-color: var(--vrs-bilgi-bg);
+  color: var(--vrs-bilgi);
+}
+
+.vrs-sayac-rozet {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  background-color: var(--vrs-ana-acik);
+  color: var(--vrs-ana-koyu);
+  border: 1px solid var(--vrs-ana-kenar);
+}
+
+.vrs-filtre-kart {
+  background-color: var(--vrs-yuzey);
+}
+
+.vrs-bos-ikon {
+  width: 3.5rem;
+  height: 3.5rem;
+  margin-inline: auto;
+  border-radius: 999px;
+  background-color: var(--vrs-yuzey-ikincil);
+  border: 1px solid var(--vrs-kenar);
+  color: var(--vrs-metin-soluk);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vrs-islem-grubu {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.vrs-hayvan-kart {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.vrs-hayvan-kart:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--vrs-golge-md);
+}
+
+.vrs-hayvan-gorsel {
+  height: 210px;
+  width: 100%;
+  object-fit: cover;
+  border-bottom: 1px solid var(--vrs-kenar);
+}
+
+.vrs-hayvan-gorsel-bos {
+  height: 210px;
+  background-color: var(--vrs-yuzey-ikincil);
+  border-bottom: 1px solid var(--vrs-kenar);
+  color: var(--vrs-metin-soluk);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.vrs-bilgi-listesi dt {
+  color: var(--vrs-metin-soluk);
+  font-weight: 500;
+  margin-bottom: 0.35rem;
+}
+
+.vrs-bilgi-listesi dd {
+  color: var(--vrs-metin);
+  font-weight: 500;
+  margin-bottom: 0.35rem;
+}
+
+.vrs-kart-alt {
+  background-color: var(--vrs-yuzey-ikincil);
+  border-top: 1px solid var(--vrs-kenar);
+  padding: 0.75rem 1rem;
+}
+
+/* ==========================================================================
+   Adım 2 (Parça 2) — Detay ve Yönetim Tablosu Yardımcıları
+   ========================================================================== */
+
+.vrs-detay-listesi dt {
+  color: var(--vrs-metin-soluk);
+  font-weight: 500;
+  margin-bottom: 0.65rem;
+}
+
+.vrs-detay-listesi dd {
+  color: var(--vrs-metin);
+  margin-bottom: 0.65rem;
+}
+
+.vrs-not-kutusu {
+  background-color: var(--vrs-yuzey-ikincil);
+  border: 1px solid var(--vrs-kenar);
+  border-radius: var(--vrs-yaricap-sm);
+  padding: 0.75rem 0.9rem;
+  white-space: pre-line;
+  word-break: break-word;
+}
+
+.vrs-kart-bilgi {
+  border-left: 4px solid var(--vrs-bilgi);
+}
+
+.vrs-not-hucre {
+  max-width: 18rem;
+  word-break: break-word;
+}
+
+/* ==========================================================================
+   Adım 3 (Parça 1) — Form Kartı, Bölüm Başlığı ve Saat Seçici Stilleri
+   ========================================================================== */
+
+.vrs-form-kart {
+  overflow: hidden;
+  box-shadow: var(--vrs-golge-md);
+}
+
+.vrs-form-ust {
+  background-color: var(--vrs-yuzey-ikincil);
+  border-bottom: 1px solid var(--vrs-kenar);
+  padding: 1.5rem 1.5rem 1.25rem;
+}
+
+.vrs-form-bolum-baslik {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--vrs-ana-koyu);
+  padding-bottom: 0.5rem;
+  margin-bottom: 1rem;
+  border-bottom: 1px solid var(--vrs-kenar);
+}
+
+.vrs-saat-kutusu {
+  background-color: var(--vrs-yuzey-ikincil);
+  border: 1px solid var(--vrs-kenar);
+  border-radius: var(--vrs-yaricap-md);
+  padding: 1rem 1.15rem;
+}
+
+.vrs-saat-buton {
+  font-weight: 500;
+}
+
+.vrs-form-alt-islem {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-top: 1rem;
+  margin-top: 0.5rem;
+  border-top: 1px solid var(--vrs-kenar);
+}
+
+/* ==========================================================================
+   Adım 4 — Silme/Onay ve Yardımcı Durum Kartları
+   ========================================================================== */
+
+.vrs-kart-tehlike {
+  border-color: #fecaca;
+  border-left: 4px solid var(--vrs-hata);
+  overflow: hidden;
+}
+
+.vrs-sil-ust {
+  background-color: var(--vrs-hata-bg);
+  border-bottom: 1px solid #fecaca;
+  padding: 1.25rem 1.5rem;
+}
+
+.vrs-ozellik-ikon-hata {
+  background-color: #fee2e2;
+  color: var(--vrs-hata);
 }

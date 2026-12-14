@@ -4,19 +4,29 @@
     string? bagliEposta = ViewData["BagliKullaniciEposta"] as string;
 }
 
-<div class="row justify-content-center">
+<div class="row justify-content-center py-2">
     <div class="col-lg-7">
-        <div class="card border-danger shadow-sm">
-            <div class="card-header bg-danger text-white py-3">
-                <h1 class="h5 mb-0">Veteriner Hekim Silme Onayı</h1>
+        <div class="card vrs-kart vrs-kart-tehlike">
+            <div class="vrs-sil-ust d-flex align-items-center gap-3">
+                <span class="vrs-ozellik-ikon vrs-ozellik-ikon-hata flex-shrink-0" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                        <line x1="12" y1="9" x2="12" y2="13" />
+                        <line x1="12" y1="17" x2="12.01" y2="17" />
+                    </svg>
+                </span>
+                <div>
+                    <h1 class="h5 mb-0 text-danger">Veteriner Hekim Silme Onayı</h1>
+                    <p class="small text-muted mb-0">Bu işlem geri alınamaz.</p>
+                </div>
             </div>
             <div class="card-body p-4">
-                <p class="mb-3">
+                <p class="mb-4">
                     Aşağıdaki veteriner hekim kaydını kalıcı olarak silmek istediğinizden emin misiniz?
                     Bu hekime ait randevu kaydı varsa silme işlemi engellenecektir.
                 </p>
 
-                <dl class="row mb-4">
+                <dl class="row vrs-detay-listesi mb-4">
                     <dt class="col-sm-4">Ad Soyad</dt>
                     <dd class="col-sm-8 fw-semibold">@Model.AdSoyad</dd>
 
@@ -27,13 +37,26 @@
                     <dd class="col-sm-8">@(Model.Klinik?.Ad ?? "-")</dd>
 
                     <dt class="col-sm-4">Çalışma Saatleri</dt>
-                    <dd class="col-sm-8">@Model.CalismaBaslangic.ToString("HH:mm") - @Model.CalismaBitis.ToString("HH:mm")</dd>
+                    <dd class="col-sm-8">
+                        <span class="vrs-durum-rozet vrs-durum-notr">
+                            @Model.CalismaBaslangic.ToString("HH:mm") - @Model.CalismaBitis.ToString("HH:mm")
+                        </span>
+                    </dd>
 
-                    <dt class="col-sm-4">Bağlı Hesap</dt>
-                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(bagliEposta) ? "Hesap Bağlı Değil" : bagliEposta)</dd>
+                    <dt class="col-sm-4 mb-0">Bağlı Hesap</dt>
+                    <dd class="col-sm-8 mb-0">
+                        @if (!string.IsNullOrWhiteSpace(bagliEposta))
+                        {
+                            <span class="vrs-durum-rozet vrs-durum-basari">@bagliEposta</span>
+                        }
+                        else
+                        {
+                            <span class="vrs-durum-rozet vrs-durum-notr">Hesap Bağlı Değil</span>
+                        }
+                    </dd>
                 </dl>
 
-                <form asp-action="Sil" asp-route-id="@Model.Id" method="post" class="d-flex justify-content-end gap-2">
+                <form asp-action="Sil" asp-route-id="@Model.Id" method="post" class="vrs-form-alt-islem" data-vrs-gonderim-metni="Siliniyor...">
                     <a asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
                     <button type="submit" class="btn btn-danger">Evet, Hekimi Sil</button>
                 </form>

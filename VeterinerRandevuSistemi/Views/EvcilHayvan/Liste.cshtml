@@ -1,21 +1,36 @@
 @model List<EvcilHayvanListeElemaniViewModel>
 @{
     ViewData["Title"] = "Evcil Hayvanlarım";
+    int hayvanSayisi = Model?.Count ?? 0;
 }
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+<div class="vrs-sayfa-baslik">
     <div>
-        <h1 class="h3 mb-1">Evcil Hayvanlarım</h1>
-        <p class="text-muted mb-0">Kayıtlı evcil hayvanlarınızın bilgilerini ve fotoğraflarını buradan yönetebilirsiniz.</p>
+        <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+            <h1 class="h3 mb-0">Evcil Hayvanlarım</h1>
+            <span class="vrs-sayac-rozet" aria-label="Kayıtlı evcil hayvan sayısı">@hayvanSayisi kayıt</span>
+        </div>
+        <p class="vrs-sayfa-alt-metin">Kayıtlı evcil hayvanlarınızın bilgilerini ve fotoğraflarını buradan yönetebilirsiniz.</p>
     </div>
     <a asp-action="Olustur" class="btn btn-primary">+ Yeni Evcil Hayvan Ekle</a>
 </div>
 
 @if (Model == null || Model.Count == 0)
 {
-    <div class="alert alert-info">
-        Henüz kayıtlı bir evcil hayvanınız bulunmuyor. İlk kaydı oluşturmak için
-        <strong>Yeni Evcil Hayvan Ekle</strong> butonunu kullanabilirsiniz.
+    <div class="vrs-kart vrs-bos-durum">
+        <div class="vrs-bos-ikon mb-3" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="4" r="2" />
+                <circle cx="18" cy="8" r="2" />
+                <circle cx="20" cy="16" r="2" />
+                <path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" />
+            </svg>
+        </div>
+        <h2 class="h5 mb-2">Henüz kayıtlı bir evcil hayvanınız yok</h2>
+        <p class="mb-3">
+            İlk kaydı oluşturarak aşı takvimini takip edebilir ve kolayca randevu alabilirsiniz.
+        </p>
+        <a asp-action="Olustur" class="btn btn-primary">+ Yeni Evcil Hayvan Ekle</a>
     </div>
 }
 else
@@ -24,41 +39,40 @@ else
         @foreach (EvcilHayvanListeElemaniViewModel hayvan in Model)
         {
             <div class="col-md-6 col-lg-4">
-                <div class="card h-100 shadow-sm border-0">
+                <article class="card vrs-kart vrs-hayvan-kart h-100 overflow-hidden">
                     @if (!string.IsNullOrWhiteSpace(hayvan.FotografYolu))
                     {
                         <img src="@hayvan.FotografYolu"
                              alt="@hayvan.Ad fotoğrafı"
-                             class="card-img-top object-fit-cover"
-                             style="height: 210px;" />
+                             loading="lazy"
+                             class="card-img-top vrs-hayvan-gorsel" />
                     }
                     else
                     {
-                        <div class="bg-light d-flex align-items-center justify-content-center text-muted border-bottom"
-                             style="height: 210px;">
+                        <div class="vrs-hayvan-gorsel-bos" aria-label="Fotoğraf eklenmemiş">
+                            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="3" width="18" height="18" rx="2" />
+                                <circle cx="8.5" cy="8.5" r="1.5" />
+                                <path d="m21 15-5-5L5 21" />
+                            </svg>
                             <span class="small">Fotoğraf Eklenmemiş</span>
                         </div>
                     }
-
                     <div class="card-body">
-                        <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                            <h2 class="h5 card-title fw-bold mb-0">@hayvan.Ad</h2>
-                            <span class="badge bg-primary-subtle text-primary border border-primary-subtle">@hayvan.Tur</span>
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                            <h2 class="h5 card-title mb-0">@hayvan.Ad</h2>
+                            <span class="vrs-durum-rozet vrs-durum-bilgi">@hayvan.Tur</span>
                         </div>
-
-                        <dl class="row small mb-0 mt-3">
-                            <dt class="col-5 text-muted">Irk</dt>
-                            <dd class="col-7 mb-1">@(string.IsNullOrWhiteSpace(hayvan.Irk) ? "-" : hayvan.Irk)</dd>
-
-                            <dt class="col-5 text-muted">Doğum Tarihi</dt>
-                            <dd class="col-7 mb-1">@(hayvan.DogumTarihi.HasValue ? hayvan.DogumTarihi.Value.ToString("dd.MM.yyyy") : "-")</dd>
-
-                            <dt class="col-5 text-muted">Kilo</dt>
+                        <dl class="row small mb-0 vrs-bilgi-listesi">
+                            <dt class="col-5">Irk</dt>
+                            <dd class="col-7">@(string.IsNullOrWhiteSpace(hayvan.Irk) ? "-" : hayvan.Irk)</dd>
+                            <dt class="col-5">Doğum Tarihi</dt>
+                            <dd class="col-7">@(hayvan.DogumTarihi.HasValue ? hayvan.DogumTarihi.Value.ToString("dd.MM.yyyy") : "-")</dd>
+                            <dt class="col-5">Kilo</dt>
                             <dd class="col-7 mb-0">@(hayvan.KiloKg.HasValue ? $"{hayvan.KiloKg.Value:0.##} kg" : "-")</dd>
                         </dl>
                     </div>
-
-                    <div class="card-footer bg-white border-top-0 d-flex justify-content-between align-items-center gap-2 pb-3 px-3">
+                    <div class="card-footer vrs-kart-alt d-flex justify-content-between align-items-center gap-2">
                         <a asp-controller="AsiKaydi" asp-action="Index" asp-route-evcilHayvanId="@hayvan.Id"
                            class="btn btn-sm btn-outline-success">Aşılar</a>
                         <div class="d-flex gap-2">
@@ -66,7 +80,7 @@ else
                             <a asp-action="Sil" asp-route-id="@hayvan.Id" class="btn btn-sm btn-outline-danger">Sil</a>
                         </div>
                     </div>
-                </div>
+                </article>
             </div>
         }
     </div>

@@ -6,10 +6,13 @@
     RandevuListeSatiriViewModel randevu = Model.Randevu;
 }
 
-<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+<div class="vrs-sayfa-baslik">
     <div>
-        <h1 class="h3 mb-1">Randevu Detayı #@randevu.Id</h1>
-        <p class="text-muted mb-0">Randevu bilgileri, değişiklik talebi durumu ve muayene notu.</p>
+        <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+            <h1 class="h3 mb-0">Randevu Detayı #@randevu.Id</h1>
+            <span class="badge rounded-pill @randevu.DurumRozetSinifi">@randevu.DurumEtiketi</span>
+        </div>
+        <p class="vrs-sayfa-alt-metin">Randevu bilgileri, değişiklik talebi durumu ve muayene notu.</p>
     </div>
     <div class="d-flex flex-wrap gap-2">
         <a asp-action="Index" class="btn btn-outline-secondary">Listeye Dön</a>
@@ -30,41 +33,43 @@
 
 <div class="row g-4">
     <div class="col-lg-7 d-flex flex-column gap-4">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                <h2 class="h5 mb-0">Mevcut Randevu Bilgileri</h2>
-                <span class="badge fs-6 @randevu.DurumRozetSinifi">@randevu.DurumEtiketi</span>
+        <section class="card vrs-kart" aria-labelledby="mevcut-randevu-baslik">
+            <div class="card-header py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h2 id="mevcut-randevu-baslik" class="h5 mb-0">Mevcut Randevu Bilgileri</h2>
+                <span class="badge rounded-pill @randevu.DurumRozetSinifi">@randevu.DurumEtiketi</span>
             </div>
             <div class="card-body p-4">
-                <dl class="row mb-0">
-                    <dt class="col-sm-4 text-muted">Tarih ve Saat</dt>
+                <dl class="row vrs-detay-listesi mb-0">
+                    <dt class="col-sm-4">Tarih ve Saat</dt>
                     <dd class="col-sm-8 fw-semibold">
                         @randevu.BaslangicZamani.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) -
                         @randevu.BitisZamani.ToString("HH:mm", CultureInfo.InvariantCulture)
                     </dd>
 
-                    <dt class="col-sm-4 text-muted">Klinik</dt>
+                    <dt class="col-sm-4">Klinik</dt>
                     <dd class="col-sm-8">@randevu.KlinikAd</dd>
 
-                    <dt class="col-sm-4 text-muted">Hizmet</dt>
-                    <dd class="col-sm-8">@randevu.HizmetAd (@randevu.SureDakika dakika)</dd>
+                    <dt class="col-sm-4">Hizmet</dt>
+                    <dd class="col-sm-8">@randevu.HizmetAd <span class="text-muted">(@randevu.SureDakika dakika)</span></dd>
 
-                    <dt class="col-sm-4 text-muted">Ücret</dt>
+                    <dt class="col-sm-4">Ücret</dt>
                     <dd class="col-sm-8 fw-semibold">@randevu.Ucret.ToString("0.00", CultureInfo.InvariantCulture) TL</dd>
 
-                    <dt class="col-sm-4 text-muted">Veteriner Hekim</dt>
-                    <dd class="col-sm-8">@randevu.VeterinerHekimAd (@randevu.VeterinerUzmanlik)</dd>
+                    <dt class="col-sm-4">Veteriner Hekim</dt>
+                    <dd class="col-sm-8">@randevu.VeterinerHekimAd <span class="text-muted">(@randevu.VeterinerUzmanlik)</span></dd>
 
-                    <dt class="col-sm-4 text-muted">Evcil Hayvan</dt>
-                    <dd class="col-sm-8">@randevu.EvcilHayvanAd (@randevu.EvcilHayvanTurIrk)</dd>
+                    <dt class="col-sm-4">Evcil Hayvan</dt>
+                    <dd class="col-sm-8">@randevu.EvcilHayvanAd <span class="text-muted">(@randevu.EvcilHayvanTurIrk)</span></dd>
 
                     @if (!string.IsNullOrWhiteSpace(randevu.SahipKisaKodu))
                     {
-                        <dt class="col-sm-4 text-muted">Sahip Kodu</dt>
-                        <dd class="col-sm-8"><span class="badge bg-light text-dark border">@randevu.SahipKisaKodu</span></dd>
+                        <dt class="col-sm-4">Sahip Kodu</dt>
+                        <dd class="col-sm-8">
+                            <span class="vrs-durum-rozet vrs-durum-notr">@randevu.SahipKisaKodu</span>
+                        </dd>
                     }
 
-                    <dt class="col-sm-4 text-muted">Muayene Notu</dt>
+                    <dt class="col-sm-4 mb-0">Muayene Notu</dt>
                     <dd class="col-sm-8 mb-0">
                         @if (string.IsNullOrWhiteSpace(randevu.MuayeneNotu))
                         {
@@ -72,29 +77,29 @@
                         }
                         else
                         {
-                            <div class="p-3 bg-light rounded border">@randevu.MuayeneNotu</div>
+                            <div class="vrs-not-kutusu">@randevu.MuayeneNotu</div>
                         }
                     </dd>
                 </dl>
             </div>
-        </div>
+        </section>
 
         @if (!string.IsNullOrWhiteSpace(randevu.DegisiklikTalepDurumu))
         {
-            <div class="card shadow-sm border-info-subtle">
-                <div class="card-header bg-light py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                    <h2 class="h5 mb-0">Değişiklik Talebi Bilgileri</h2>
+            <section class="card vrs-kart vrs-kart-bilgi" aria-labelledby="degisiklik-talebi-baslik">
+                <div class="card-header py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h2 id="degisiklik-talebi-baslik" class="h5 mb-0">Değişiklik Talebi Bilgileri</h2>
                     @if (!string.IsNullOrWhiteSpace(randevu.DegisiklikTalepDurumEtiketi))
                     {
-                        <span class="badge @randevu.DegisiklikTalepRozetSinifi">@randevu.DegisiklikTalepDurumEtiketi</span>
+                        <span class="badge rounded-pill @randevu.DegisiklikTalepRozetSinifi">@randevu.DegisiklikTalepDurumEtiketi</span>
                     }
                 </div>
                 <div class="card-body p-4">
-                    <dl class="row mb-0">
-                        <dt class="col-sm-4 text-muted">Talep Edilen Klinik</dt>
+                    <dl class="row vrs-detay-listesi mb-0">
+                        <dt class="col-sm-4">Talep Edilen Klinik</dt>
                         <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(randevu.TalepEdilenKlinikAd) ? "-" : randevu.TalepEdilenKlinikAd)</dd>
 
-                        <dt class="col-sm-4 text-muted">Talep Edilen Hizmet</dt>
+                        <dt class="col-sm-4">Talep Edilen Hizmet</dt>
                         <dd class="col-sm-8">
                             @if (!string.IsNullOrWhiteSpace(randevu.TalepEdilenHizmetAd))
                             {
@@ -112,10 +117,10 @@
                             }
                         </dd>
 
-                        <dt class="col-sm-4 text-muted">Talep Edilen Hekim</dt>
+                        <dt class="col-sm-4">Talep Edilen Hekim</dt>
                         <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(randevu.TalepEdilenVeterinerHekimAd) ? "-" : randevu.TalepEdilenVeterinerHekimAd)</dd>
 
-                        <dt class="col-sm-4 text-muted">Talep Edilen Tarih / Saat</dt>
+                        <dt class="col-sm-4">Talep Edilen Tarih / Saat</dt>
                         <dd class="col-sm-8 fw-semibold">
                             @if (randevu.TalepEdilenBaslangicZamani.HasValue)
                             {
@@ -131,9 +136,9 @@
                             }
                         </dd>
 
-                        <dt class="col-sm-4 text-muted">Talep Açıklaması</dt>
+                        <dt class="col-sm-4 mb-0">Talep Açıklaması</dt>
                         <dd class="col-sm-8 mb-0">
-                            <div class="p-3 bg-light rounded border">
+                            <div class="vrs-not-kutusu">
                                 @(string.IsNullOrWhiteSpace(randevu.DegisiklikTalepAciklamasi) ? "-" : randevu.DegisiklikTalepAciklamasi)
                             </div>
                         </dd>
@@ -150,7 +155,6 @@
                                     <button type="submit" class="btn btn-success">Değişiklik Talebini Onayla</button>
                                 </form>
                             }
-
                             @if (randevu.DegisiklikTalebiReddedilebilirMi)
                             {
                                 <form asp-action="DegisiklikTalebiReddet" method="post">
@@ -161,16 +165,16 @@
                         </div>
                     }
                 </div>
-            </div>
+            </section>
         }
     </div>
 
     <div class="col-lg-5 d-flex flex-column gap-4">
         @if (Model.DurumGuncellenebilirMi)
         {
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-white py-3">
-                    <h2 class="h5 mb-0">Durum İşlemleri</h2>
+            <section class="card vrs-kart" aria-labelledby="durum-islemleri-baslik">
+                <div class="card-header py-3">
+                    <h2 id="durum-islemleri-baslik" class="h5 mb-0">Durum İşlemleri</h2>
                 </div>
                 <div class="card-body p-4">
                     <p class="small text-muted mb-3">
@@ -185,7 +189,6 @@
                                 <button type="submit" class="btn btn-success">Onayla</button>
                             </form>
                         }
-
                         @if (randevu.ReddedilebilirMi)
                         {
                             <form asp-action="DurumGuncelle" method="post">
@@ -194,7 +197,6 @@
                                 <button type="submit" class="btn btn-danger">Reddet</button>
                             </form>
                         }
-
                         @if (randevu.TamamlanabilirMi)
                         {
                             <form asp-action="DurumGuncelle" method="post">
@@ -203,7 +205,6 @@
                                 <button type="submit" class="btn btn-primary">Tamamlandı İşaretle</button>
                             </form>
                         }
-
                         @if (Model.YoneticiMi && randevu.Durum != RandevuServisi.DurumIptalEdildi)
                         {
                             <form asp-action="DurumGuncelle" method="post">
@@ -213,25 +214,24 @@
                             </form>
                         }
                     </div>
-
                     @if (!randevu.OnaylanabilirMi && !randevu.ReddedilebilirMi && !randevu.TamamlanabilirMi && !(Model.YoneticiMi && randevu.Durum != RandevuServisi.DurumIptalEdildi))
                     {
                         <div class="text-muted small mb-0">Bu randevu için ek durum geçişi bulunmamaktadır.</div>
                     }
                 </div>
-            </div>
+            </section>
         }
 
         @if (Model.MuayeneNotuGirilebilirMi)
         {
-            <div class="card shadow-sm border-0">
-                <div class="card-header bg-white py-3">
-                    <h2 class="h5 mb-0">Muayene Notu</h2>
+            <section class="card vrs-kart" aria-labelledby="muayene-notu-baslik">
+                <div class="card-header py-3">
+                    <h2 id="muayene-notu-baslik" class="h5 mb-0">Muayene Notu</h2>
                 </div>
                 <div class="card-body p-4">
                     <partial name="_MuayeneNotuFormu" model="Model.MuayeneNotuFormu" />
                 </div>
-            </div>
+            </section>
         }
     </div>
 </div>

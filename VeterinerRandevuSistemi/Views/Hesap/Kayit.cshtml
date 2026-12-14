@@ -3,48 +3,53 @@
     ViewData["Title"] = "Üye Ol";
 }
 
-<div class="row justify-content-center mt-4">
-    <div class="col-md-6 col-lg-5">
-        <div class="card shadow-sm border-0">
-            <div class="card-header bg-success text-white py-3">
-                <h1 class="h4 mb-0">Yeni Üye Kaydı</h1>
-            </div>
-            <div class="card-body p-4">
-                <p class="text-muted small mb-3">
+<div class="row justify-content-center py-2 py-md-4">
+    <div class="col-sm-10 col-md-7 col-lg-5">
+        <div class="card vrs-kart vrs-form-kart">
+            <div class="vrs-form-ust">
+                <span class="vrs-ozellik-ikon vrs-ozellik-ikon-basari mb-3" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="8.5" cy="7" r="4" />
+                        <line x1="20" y1="8" x2="20" y2="14" />
+                        <line x1="23" y1="11" x2="17" y2="11" />
+                    </svg>
+                </span>
+                <h1 class="h4 mb-1">Yeni Üye Kaydı</h1>
+                <p class="text-muted small mb-0">
                     Hayvan sahibi olarak üye olun; evcil hayvanlarınızı kaydedin, aşı takvimlerini izleyin ve çevrimiçi randevu alın.
                 </p>
-
-                <form asp-controller="Hesap" asp-action="Kayit" method="post" novalidate>
+            </div>
+            <div class="card-body p-4">
+                <form asp-controller="Hesap" asp-action="Kayit" method="post" novalidate data-vrs-gonderim-metni="Kayıt oluşturuluyor...">
                     <input type="hidden" asp-for="DonusAdresi" />
-
-                    <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger vrs-uyari vrs-uyari-hata" role="alert"></div>
 
                     <div class="mb-3">
-                        <label asp-for="Eposta" class="form-label fw-semibold"></label>
+                        <label asp-for="Eposta" class="form-label"></label>
                         <input asp-for="Eposta" class="form-control" autocomplete="username" placeholder="ornek@eposta.com" />
                         <span asp-validation-for="Eposta" class="text-danger small"></span>
                     </div>
 
                     <div class="mb-3">
-                        <label asp-for="Parola" class="form-label fw-semibold"></label>
+                        <label asp-for="Parola" class="form-label"></label>
                         <input asp-for="Parola" class="form-control" autocomplete="new-password" placeholder="En az 6 karakter" />
                         <span asp-validation-for="Parola" class="text-danger small"></span>
                     </div>
 
                     <div class="mb-4">
-                        <label asp-for="ParolaTekrar" class="form-label fw-semibold"></label>
+                        <label asp-for="ParolaTekrar" class="form-label"></label>
                         <input asp-for="ParolaTekrar" class="form-control" autocomplete="new-password" placeholder="Parolanızı tekrar giriniz" />
                         <span asp-validation-for="ParolaTekrar" class="text-danger small"></span>
                     </div>
 
-                    <div class="d-grid gap-2">
-                        <button type="submit" class="btn btn-success btn-lg">Üye Ol</button>
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary btn-lg">Üye Ol</button>
                     </div>
                 </form>
 
                 <hr class="my-4" />
-
-                <p class="text-center text-muted mb-0">
+                <p class="text-center text-muted small mb-0">
                     Zaten bir hesabınız var mı?
                     <a asp-controller="Hesap" asp-action="Giris" asp-route-donusAdresi="@Model.DonusAdresi" class="fw-semibold text-decoration-none">
                         Giriş Yap

@@ -1,48 +1,129 @@
-﻿/* Please see documentation at https://learn.microsoft.com/aspnet/core/client-side/bundling-and-minification
-for details on configuring this project to bundle and minify static web assets. */
+﻿/* Yerleşim bileşenine özgü izole stiller */
 
-a.navbar-brand {
-  white-space: normal;
-  text-align: center;
-  word-break: break-all;
+.vrs-ust-alan {
+  z-index: 1020;
 }
 
-a {
-  color: #0077cc;
+.vrs-navbar {
+  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
+  padding-top: 0.65rem;
+  padding-bottom: 0.65rem;
 }
 
-.btn-primary {
-  color: #fff;
-  background-color: #1b6ec2;
-  border-color: #1861ac;
-}
-
-.nav-pills .nav-link.active, .nav-pills .show > .nav-link {
-  color: #fff;
-  background-color: #1b6ec2;
-  border-color: #1861ac;
-}
-
-.border-top {
-  border-top: 1px solid #e5e5e5;
-}
-.border-bottom {
-  border-bottom: 1px solid #e5e5e5;
-}
-
-.box-shadow {
-  box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .05);
-}
-
-button.accept-policy {
-  font-size: 1rem;
-  line-height: inherit;
-}
-
-.footer {
-  position: absolute;
-  bottom: 0;
-  width: 100%;
+.vrs-marka {
+  font-weight: 700;
+  font-size: 1.0625rem;
+  letter-spacing: -0.01em;
+  color: #ffffff;
   white-space: nowrap;
-  line-height: 60px;
+}
+
+.vrs-marka:hover,
+.vrs-marka:focus-visible {
+  color: #ffffff;
+}
+
+.vrs-marka-ikon {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background-color: rgba(255, 255, 255, 0.16);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.vrs-nav-link {
+  color: rgba(255, 255, 255, 0.88);
+  font-weight: 500;
+  font-size: 0.9375rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.5rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.vrs-nav-link:hover {
+  color: #ffffff;
+  background-color: rgba(255, 255, 255, 0.12);
+}
+
+.vrs-nav-link.active {
+  color: #ffffff;
+  font-weight: 600;
+  background-color: rgba(255, 255, 255, 0.2);
+}
+
+.vrs-kullanici-kart {
+  background-color: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem 0.25rem 0.35rem;
+  color: #ffffff;
+  max-width: 100%;
+}
+
+.vrs-kullanici-ad {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vrs-rol-rozet {
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border-radius: 999px;
+  padding: 0.3rem 0.55rem;
+}
+
+.vrs-rol-rozet-admin {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.vrs-rol-rozet-veteriner {
+  background-color: #e0f2fe;
+  color: #075985;
+}
+
+.vrs-rol-rozet-uye {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.vrs-kayit-buton {
+  color: #0f766e;
+}
+
+.vrs-kayit-buton:hover {
+  color: #115e59;
+  background-color: #f0fdfa;
+}
+
+.vrs-alt-bilgi {
+  background-color: #ffffff;
+  border-top: 1px solid #e2e8f0;
+  color: #64748b;
+}
+
+.vrs-alt-link {
+  color: #0f766e;
+  font-weight: 500;
+}
+
+.vrs-alt-link:hover {
+  color: #115e59;
+  text-decoration: underline !important;
+}
+
+@media (max-width: 991.98px) {
+  .vrs-kullanici-alan {
+    margin-top: 0.5rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+  }
 }

@@ -34,7 +34,7 @@ public class HizmetIstekDto
     [Range(1, 480, ErrorMessage = "Hizmet suresi 1 ile 480 dakika arasinda olmalidir.")]
     public int SureDakika { get; set; } = 30;
 
-    [Range(typeof(decimal), "0", "1000000", ErrorMessage = "Ucret 0 ile 1000000 arasinda olmalidir.")]
+    [Range(typeof(decimal), "0", "1000000", ParseLimitsInInvariantCulture = true, ErrorMessage = "Ucret 0 ile 1000000 arasinda olmalidir.")]
     public decimal Ucret { get; set; }
 }
 
@@ -74,7 +74,7 @@ public class EvcilHayvanIstekDto
 
     public DateOnly? DogumTarihi { get; set; }
 
-    [Range(typeof(decimal), "0.01", "500", ErrorMessage = "Kilo degeri 0.01 ile 500 kg arasinda olmalidir.")]
+    [Range(typeof(decimal), "0.01", "500", ParseLimitsInInvariantCulture = true, ErrorMessage = "Kilo degeri 0.01 ile 500 kg arasinda olmalidir.")]
     public decimal? KiloKg { get; set; }
 }
 

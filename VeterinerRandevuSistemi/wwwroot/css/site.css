@@ -623,3 +623,12 @@ button:focus-visible,
   border-left: 4px solid var(--vrs-basari);
   border-radius: var(--vrs-yaricap-md);
 }
+
+.vrs-asistan-randevu-alani {
+  scroll-margin-top: 5.5rem;
+}
+
+.vrs-asistan-randevu-alani .form-select,
+.vrs-asistan-randevu-alani .form-control {
+  scroll-margin-top: 6rem;
+}

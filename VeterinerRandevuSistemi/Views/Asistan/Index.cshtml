@@ -27,6 +27,47 @@
         string.Equals(durum, RandevuServisi.DurumTamamlandi, StringComparison.OrdinalIgnoreCase) ? "vrs-durum-bilgi" :
         string.Equals(durum, RandevuServisi.DurumReddedildi, StringComparison.OrdinalIgnoreCase) ? "vrs-durum-hata" :
         "vrs-durum-notr";
+
+    bool randevuHazirlamaAktifMi =
+        string.Equals(Model.SeciliKomut, "randevu_hazirla", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Model.Yanit?.NiyetKodu, "randevu_hazirla", StringComparison.OrdinalIgnoreCase);
+
+    string OzetMesajiniDuzenle(AsistanYanitViewModel yanit)
+    {
+        if (!yanit.Basarili || string.IsNullOrWhiteSpace(yanit.OzetMesaj))
+        {
+            return yanit.OzetMesaj;
+        }
+
+        if (string.Equals(yanit.NiyetKodu, "ozet", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Kendi evcil hayvan, aşı takvimi ve randevu kayıtlarınızın güncel özeti bu ekranda listelenmiştir.";
+        }
+
+        if (string.Equals(yanit.NiyetKodu, "calisma_saatleri", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Hekim çalışma saatlerini ve hizmet sürelerini inceleyip \"Asistan ile Randevu Hazırla\" formundan tarih ve saat seçebilirsiniz. Çakışma ve uygunluk kontrolü onay sırasında sunucu iş kurallarıyla otomatik yapılır.";
+        }
+
+        if (string.Equals(yanit.NiyetKodu, "randevu_hazirla", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Randevu oluşturmak için \"Asistan ile Randevu Hazırla\" formundaki eksik alanları tamamlayıp \"Randevu Özetini Hazırla\" butonuna tıklayın.";
+        }
+
+        if (string.Equals(yanit.NiyetKodu, "randevu_onizleme", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Randevu özetini kontrol edip \"Onayla ve Randevu Oluştur\" butonuna tıkladığınızda randevunuz mevcut klinik ve çakışma kurallarıyla oluşturulacaktır.";
+        }
+
+        if (string.Equals(yanit.NiyetKodu, "yardim", StringComparison.OrdinalIgnoreCase))
+        {
+            return yanit.OzetMesaj
+                .Replace("Aşağıdaki örnek komutlardan", "Örnek komutlardan", StringComparison.OrdinalIgnoreCase)
+                .Replace("Aşağıdaki örneklerden", "Önerilen örneklerden", StringComparison.OrdinalIgnoreCase);
+        }
+
+        return yanit.OzetMesaj;
+    }
 }
 
 <div class="vrs-sayfa-baslik">
@@ -73,10 +114,12 @@
                         @foreach ((string Kod, string Etiket) komut in hizliKomutlar)
                         {
                             bool aktifMi = string.Equals(Model.SeciliKomut, komut.Kod, StringComparison.OrdinalIgnoreCase);
+                            bool randevuOdakMi = string.Equals(komut.Kod, "randevu_hazirla", StringComparison.OrdinalIgnoreCase);
                             <button type="submit"
                                     name="hizliKomut"
                                     value="@komut.Kod"
                                     aria-pressed="@(aktifMi ? "true" : "false")"
+                                    data-vrs-randevu-odak="@(randevuOdakMi ? "true" : null)"
                                     class="btn btn-sm @(aktifMi ? "btn-primary" : "btn-outline-primary")">
                                 @komut.Etiket
                             </button>
@@ -110,7 +153,7 @@
                     }
                     else
                     {
-                        <p class="mb-0 text-muted">@yanit.OzetMesaj</p>
+                        <p class="mb-0 text-muted">@OzetMesajiniDuzenle(yanit)</p>
                     }
 
                     @if (yanit.BilgiMaddeleri.Count > 0)
@@ -206,7 +249,7 @@
                                        value="@(onay.RandevuSaati?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty)" />
                                 <input type="hidden" name="RandevuOnayFormu.Notlar" value="@(onay.Notlar ?? string.Empty)" />
 
-                                <a href="#randevu-hazirlama-alani" class="btn btn-outline-secondary btn-sm">Bilgileri Değiştir</a>
+                                <a href="#randevu-hazirlama-alani" data-vrs-randevu-odak="true" class="btn btn-outline-secondary btn-sm">Bilgileri Değiştir</a>
                                 <button type="submit" class="btn btn-success btn-sm">Onayla ve Randevu Oluştur</button>
                             </form>
                         </div>
@@ -479,7 +522,10 @@
         }
     </div>
 
-    <aside id="randevu-hazirlama-alani" class="col-lg-4" aria-labelledby="randevu-hazirla-baslik">
+    <aside id="randevu-hazirlama-alani"
+           class="col-lg-4 vrs-asistan-randevu-alani"
+           aria-labelledby="randevu-hazirla-baslik"
+           data-vrs-otomatik-odak="@(randevuHazirlamaAktifMi ? "true" : "false")">
         <div class="card vrs-kart vrs-form-kart">
             <div class="card-header py-3">
                 <h2 id="randevu-hazirla-baslik" class="h5 mb-0">Asistan ile Randevu Hazırla</h2>
@@ -616,10 +662,7 @@
             var klinikSecim = document.getElementById('asistanKlinikId');
             var hizmetSecim = document.getElementById('asistanHizmetId');
             var hekimSecim = document.getElementById('asistanHekimId');
-
-            if (!klinikSecim || !hizmetSecim || !hekimSecim) {
-                return;
-            }
+            var randevuAlani = document.getElementById('randevu-hazirlama-alani');
 
             function secenekleriSuz(secimElemani, seciliKlinikId) {
                 var seciliDegerGecerli = false;
@@ -647,13 +690,115 @@
             }
 
             function klinikDegisiminiUygula() {
+                if (!klinikSecim || !hizmetSecim || !hekimSecim) {
+                    return;
+                }
+
                 var seciliKlinikId = klinikSecim.value;
                 secenekleriSuz(hizmetSecim, seciliKlinikId);
                 secenekleriSuz(hekimSecim, seciliKlinikId);
             }
 
-            klinikSecim.addEventListener('change', klinikDegisiminiUygula);
-            klinikDegisiminiUygula();
+            if (klinikSecim && hizmetSecim && hekimSecim) {
+                klinikSecim.addEventListener('change', klinikDegisiminiUygula);
+                klinikDegisiminiUygula();
+            }
+
+            function odakHedefiniBul() {
+                var alanKimlikleri = [
+                    'asistanEvcilHayvanId',
+                    'asistanKlinikId',
+                    'asistanHizmetId',
+                    'asistanHekimId',
+                    'asistanRandevuTarihi',
+                    'asistanRandevuSaati'
+                ];
+
+                var ilkEtkinAlan = null;
+
+                for (var i = 0; i < alanKimlikleri.length; i++) {
+                    var alan = document.getElementById(alanKimlikleri[i]);
+                    if (!alan || alan.disabled) {
+                        continue;
+                    }
+
+                    if (!ilkEtkinAlan) {
+                        ilkEtkinAlan = alan;
+                    }
+
+                    if (!alan.value || !alan.value.trim()) {
+                        return alan;
+                    }
+                }
+
+                if (ilkEtkinAlan) {
+                    return ilkEtkinAlan;
+                }
+
+                if (randevuAlani) {
+                    var ilkEylem = randevuAlani.querySelector('a, button');
+                    if (ilkEylem) {
+                        return ilkEylem;
+                    }
+
+                    randevuAlani.setAttribute('tabindex', '-1');
+                    return randevuAlani;
+                }
+
+                return null;
+            }
+
+            function randevuFormunaOdaklan() {
+                var hedef = odakHedefiniBul();
+                if (!hedef) {
+                    return;
+                }
+
+                var hareketAzaltilsinMi = window.matchMedia &&
+                    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+                hedef.scrollIntoView({
+                    behavior: hareketAzaltilsinMi ? 'auto' : 'smooth',
+                    block: 'nearest'
+                });
+
+                if (typeof hedef.focus === 'function') {
+                    try {
+                        hedef.focus({ preventScroll: true });
+                    } catch (e) {
+                        hedef.focus();
+                    }
+                }
+            }
+
+            function hizliKomutAktifliginiGuncelle(seciliButon) {
+                var komutButonlari = document.querySelectorAll('.vrs-asistan-komutlar button[name="hizliKomut"]');
+                Array.prototype.forEach.call(komutButonlari, function (buton) {
+                    var aktifMi = buton === seciliButon;
+                    buton.setAttribute('aria-pressed', aktifMi ? 'true' : 'false');
+                    buton.classList.toggle('btn-primary', aktifMi);
+                    buton.classList.toggle('btn-outline-primary', !aktifMi);
+                });
+            }
+
+            var odakTetikleyiciler = document.querySelectorAll('[data-vrs-randevu-odak="true"]');
+            Array.prototype.forEach.call(odakTetikleyiciler, function (tetikleyici) {
+                tetikleyici.addEventListener('click', function (olay) {
+                    if (!randevuAlani) {
+                        return;
+                    }
+
+                    olay.preventDefault();
+                    if (tetikleyici.matches('button[name="hizliKomut"]')) {
+                        hizliKomutAktifliginiGuncelle(tetikleyici);
+                    }
+                    randevuFormunaOdaklan();
+                });
+            });
+
+            if (randevuAlani && randevuAlani.getAttribute('data-vrs-otomatik-odak') === 'true') {
+                window.requestAnimationFrame(randevuFormunaOdaklan);
+            }
         })();
     </script>
 }

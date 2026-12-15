@@ -112,6 +112,11 @@
                                    aria-current="@(AktifMi("Randevu") ? "page" : null)"
                                    asp-controller="Randevu" asp-action="Index">Randevularım</a>
                             </li>
+                            <li class="nav-item">
+                                <a class="nav-link vrs-nav-link @(AktifMi("Asistan") ? "active" : string.Empty)"
+                                   aria-current="@(AktifMi("Asistan") ? "page" : null)"
+                                   asp-controller="Asistan" asp-action="Index">Asistan</a>
+                            </li>
                         }
                     </ul>
 

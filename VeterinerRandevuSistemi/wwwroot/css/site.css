@@ -599,3 +599,27 @@ button:focus-visible,
   background-color: #fee2e2;
   color: var(--vrs-hata);
 }
+
+/* ==========================================================================
+   Üye Asistanı Modülü Bileşenleri
+   ========================================================================== */
+
+.vrs-asistan-komutlar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.vrs-asistan-onay-kart {
+  background-color: var(--vrs-bilgi-bg);
+  border: 1px solid #bae6fd;
+  border-left: 4px solid var(--vrs-bilgi);
+  border-radius: var(--vrs-yaricap-md);
+}
+
+.vrs-asistan-basari-kart {
+  background-color: var(--vrs-basari-bg);
+  border: 1px solid #bbf7d0;
+  border-left: 4px solid var(--vrs-basari);
+  border-radius: var(--vrs-yaricap-md);
+}

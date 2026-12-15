@@ -105,6 +105,7 @@ olusturucu.Services.AddScoped<IRaporApiServisi, RaporApiServisi>();
 olusturucu.Services.AddScoped<IMcpKimlikBaglami, McpKimlikBaglami>();
 olusturucu.Services.AddScoped<IMcpSorguServisi, McpSorguServisi>();
 olusturucu.Services.AddScoped<IMcpIslemServisi, McpIslemServisi>();
+olusturucu.Services.AddScoped<IAsistanServisi, AsistanServisi>();
 olusturucu.Services.AddScoped<McpOkumaAraclari>();
 olusturucu.Services.AddScoped<McpYazmaAraclari>();
 

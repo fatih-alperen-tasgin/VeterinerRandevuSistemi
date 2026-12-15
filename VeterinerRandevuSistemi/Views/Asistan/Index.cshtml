@@ -1,0 +1,659 @@
+@using System.Globalization
+@using VeterinerRandevuSistemi.DTO
+@using VeterinerRandevuSistemi.Servisler
+@model AsistanSayfaViewModel
+@{
+    ViewData["Title"] = "Üye Asistanı";
+    string bugunStr = DateOnly.FromDateTime(DateTime.Today).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    string enIleriTarihStr = DateOnly.FromDateTime(DateTime.Today).AddYears(1).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    DateOnly bugun = DateOnly.FromDateTime(DateTime.Today);
+
+    (string Kod, string Etiket)[] hizliKomutlar =
+    {
+        ("ozet", "Hesap Özeti"),
+        ("hayvanlar", "Evcil Hayvanlarım"),
+        ("asilar", "Aşı Takvimim"),
+        ("randevular", "Randevularım"),
+        ("calisma_saatleri", "Çalışma Saatleri"),
+        ("klinikler", "Klinikler"),
+        ("hizmetler", "Hizmetler"),
+        ("hekimler", "Veteriner Hekimler"),
+        ("randevu_hazirla", "Randevu Hazırla")
+    };
+
+    string RandevuDurumSinifiGetir(string durum) =>
+        string.Equals(durum, RandevuServisi.DurumOnaylandi, StringComparison.OrdinalIgnoreCase) ? "vrs-durum-basari" :
+        string.Equals(durum, RandevuServisi.DurumBekliyor, StringComparison.OrdinalIgnoreCase) ? "vrs-durum-uyari" :
+        string.Equals(durum, RandevuServisi.DurumTamamlandi, StringComparison.OrdinalIgnoreCase) ? "vrs-durum-bilgi" :
+        string.Equals(durum, RandevuServisi.DurumReddedildi, StringComparison.OrdinalIgnoreCase) ? "vrs-durum-hata" :
+        "vrs-durum-notr";
+}
+
+<div class="vrs-sayfa-baslik">
+    <div>
+        <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+            <h1 class="h3 mb-0">Üye Asistanı</h1>
+            <span class="vrs-sayac-rozet">Yerel Akıllı Yardımcı</span>
+        </div>
+        <p class="vrs-sayfa-alt-metin">
+            Evcil hayvanlarınız, aşı takviminiz, çalışma saatleri ve randevularınız için doğal dilde soru sorabilir veya hızlı komutları kullanabilirsiniz.
+        </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-controller="EvcilHayvan" asp-action="Liste" class="btn btn-outline-secondary btn-sm">Evcil Hayvanlarım</a>
+        <a asp-controller="Randevu" asp-action="Index" class="btn btn-outline-primary btn-sm">Randevularım</a>
+    </div>
+</div>
+
+<div class="row g-4 align-items-start">
+    <div class="col-lg-8 d-flex flex-column gap-4">
+        <section class="card vrs-kart vrs-form-kart" aria-labelledby="asistan-komut-baslik">
+            <div class="card-body p-4">
+                <h2 id="asistan-komut-baslik" class="h5 mb-3">Ne Yapmak İstersiniz?</h2>
+
+                <form asp-controller="Asistan" asp-action="Sorgula" method="post" asp-antiforgery="true"
+                      class="mb-3" data-vrs-gonderim-metni="Sorgulanıyor...">
+                    <label for="asistanSoru" class="form-label">Soru veya Komutunuz</label>
+                    <div class="input-group">
+                        <input id="asistanSoru" name="soru" value="@Model.Soru" maxlength="300"
+                               class="form-control"
+                               aria-describedby="asistanSoruYardim"
+                               placeholder="Örn: Yaklaşan aşılarımı göster veya Yarın saat 14:00 için randevu al" />
+                        <button type="submit" class="btn btn-primary px-4">Sor</button>
+                    </div>
+                    <div id="asistanSoruYardim" class="form-text">
+                        Yalnızca kendi hesabınıza ait kayıtlar sorgulanır; randevu oluşturma işlemleri onayınız olmadan kaydedilmez.
+                    </div>
+                </form>
+
+                <form asp-controller="Asistan" asp-action="Sorgula" method="post" asp-antiforgery="true"
+                      aria-label="Hızlı asistan komutları">
+                    <div class="small text-muted fw-semibold mb-2">Hızlı Komutlar</div>
+                    <div class="vrs-asistan-komutlar">
+                        @foreach ((string Kod, string Etiket) komut in hizliKomutlar)
+                        {
+                            bool aktifMi = string.Equals(Model.SeciliKomut, komut.Kod, StringComparison.OrdinalIgnoreCase);
+                            <button type="submit"
+                                    name="hizliKomut"
+                                    value="@komut.Kod"
+                                    aria-pressed="@(aktifMi ? "true" : "false")"
+                                    class="btn btn-sm @(aktifMi ? "btn-primary" : "btn-outline-primary")">
+                                @komut.Etiket
+                            </button>
+                        }
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        @if (Model.Yanit != null)
+        {
+            AsistanYanitViewModel yanit = Model.Yanit;
+            <section class="card vrs-kart vrs-asistan-yanit-kart" aria-live="polite" aria-labelledby="asistan-yanit-baslik">
+                <div class="card-header py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                    <h2 id="asistan-yanit-baslik" class="h5 mb-0">@yanit.Baslik</h2>
+                    @if (!yanit.Basarili && !string.IsNullOrWhiteSpace(yanit.HataKodu))
+                    {
+                        <span class="vrs-durum-rozet vrs-durum-hata">@yanit.HataKodu</span>
+                    }
+                    else if (yanit.Basarili)
+                    {
+                        <span class="vrs-durum-rozet vrs-durum-basari">Hazır</span>
+                    }
+                </div>
+                <div class="card-body p-4 d-flex flex-column gap-4">
+                    @if (!yanit.Basarili)
+                    {
+                        <div class="alert alert-danger vrs-uyari vrs-uyari-hata mb-0" role="alert">
+                            @yanit.OzetMesaj
+                        </div>
+                    }
+                    else
+                    {
+                        <p class="mb-0 text-muted">@yanit.OzetMesaj</p>
+                    }
+
+                    @if (yanit.BilgiMaddeleri.Count > 0)
+                    {
+                        <ul class="list-group list-group-flush border rounded-3">
+                            @foreach (string madde in yanit.BilgiMaddeleri)
+                            {
+                                <li class="list-group-item small">@madde</li>
+                            }
+                        </ul>
+                    }
+
+                    @if (yanit.OlusturulanRandevu != null)
+                    {
+                        RandevuDto olusturulan = yanit.OlusturulanRandevu;
+                        <div class="vrs-asistan-basari-kart p-3 p-md-4">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                <h3 class="h6 mb-0 text-success">Randevu Kaydı Oluşturuldu (#@olusturulan.Id)</h3>
+                                <span class="vrs-durum-rozet @RandevuDurumSinifiGetir(olusturulan.Durum)">@olusturulan.Durum</span>
+                            </div>
+                            <dl class="row vrs-detay-listesi small mb-3">
+                                <dt class="col-sm-4">Tarih / Saat</dt>
+                                <dd class="col-sm-8 fw-semibold">
+                                    @olusturulan.BaslangicZamani.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) -
+                                    @olusturulan.BitisZamani.ToString("HH:mm", CultureInfo.InvariantCulture)
+                                </dd>
+                                <dt class="col-sm-4">Evcil Hayvan</dt>
+                                <dd class="col-sm-8">@olusturulan.EvcilHayvanAdi</dd>
+                                <dt class="col-sm-4">Klinik / Hizmet</dt>
+                                <dd class="col-sm-8">@olusturulan.KlinikAdi — @olusturulan.HizmetAdi</dd>
+                                <dt class="col-sm-4">Veteriner Hekim</dt>
+                                <dd class="col-sm-8">@olusturulan.VeterinerHekimAdi</dd>
+                                <dt class="col-sm-4 mb-0">Ücret</dt>
+                                <dd class="col-sm-8 fw-semibold mb-0">@olusturulan.Ucret.ToString("0.00", CultureInfo.InvariantCulture) TL</dd>
+                            </dl>
+                            <div class="d-flex flex-wrap gap-2">
+                                <a asp-controller="Randevu" asp-action="Detay" asp-route-id="@olusturulan.Id" class="btn btn-sm btn-primary">
+                                    Randevu Detayını Gör
+                                </a>
+                                <a asp-controller="Randevu" asp-action="Index" class="btn btn-sm btn-outline-secondary">
+                                    Tüm Randevularım
+                                </a>
+                            </div>
+                        </div>
+                    }
+
+                    @if (yanit.OnayBekleyenRandevu != null && yanit.OnayBekleyenRandevu.OnayHazirMi)
+                    {
+                        AsistanRandevuOnayViewModel onay = yanit.OnayBekleyenRandevu;
+                        <div class="vrs-asistan-onay-kart p-3 p-md-4">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                                <h3 class="h6 mb-0">Onay Bekleyen Randevu Özeti</h3>
+                                <span class="vrs-durum-rozet vrs-durum-uyari">Onayınız Bekleniyor</span>
+                            </div>
+                            <dl class="row vrs-detay-listesi small mb-3">
+                                <dt class="col-sm-4">Evcil Hayvan</dt>
+                                <dd class="col-sm-8 fw-semibold">@onay.EvcilHayvanAdi</dd>
+
+                                <dt class="col-sm-4">Klinik</dt>
+                                <dd class="col-sm-8">@onay.KlinikAdi</dd>
+
+                                <dt class="col-sm-4">Hizmet</dt>
+                                <dd class="col-sm-8">
+                                    @onay.HizmetAdi
+                                    <span class="text-muted">(@onay.HizmetSureDakika dk — @onay.HizmetUcret.ToString("0.00", CultureInfo.InvariantCulture) TL)</span>
+                                </dd>
+
+                                <dt class="col-sm-4">Veteriner Hekim</dt>
+                                <dd class="col-sm-8">@onay.VeterinerHekimAdi</dd>
+
+                                <dt class="col-sm-4">Tarih / Saat</dt>
+                                <dd class="col-sm-8 fw-semibold">
+                                    @(onay.RandevuTarihi?.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) ?? "-")
+                                    @(onay.RandevuSaati?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? "-")
+                                </dd>
+
+                                @if (!string.IsNullOrWhiteSpace(onay.Notlar))
+                                {
+                                    <dt class="col-sm-4 mb-0">Not</dt>
+                                    <dd class="col-sm-8 mb-0">@onay.Notlar</dd>
+                                }
+                            </dl>
+
+                            <form asp-controller="Asistan" asp-action="RandevuOnayla" method="post" asp-antiforgery="true"
+                                  class="vrs-form-alt-islem" data-vrs-gonderim-metni="Oluşturuluyor...">
+                                <input type="hidden" name="RandevuOnayFormu.EvcilHayvanId" value="@onay.EvcilHayvanId" />
+                                <input type="hidden" name="RandevuOnayFormu.KlinikId" value="@onay.KlinikId" />
+                                <input type="hidden" name="RandevuOnayFormu.HizmetId" value="@onay.HizmetId" />
+                                <input type="hidden" name="RandevuOnayFormu.VeterinerHekimId" value="@onay.VeterinerHekimId" />
+                                <input type="hidden" name="RandevuOnayFormu.RandevuTarihi"
+                                       value="@(onay.RandevuTarihi?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty)" />
+                                <input type="hidden" name="RandevuOnayFormu.RandevuSaati"
+                                       value="@(onay.RandevuSaati?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty)" />
+                                <input type="hidden" name="RandevuOnayFormu.Notlar" value="@(onay.Notlar ?? string.Empty)" />
+
+                                <a href="#randevu-hazirlama-alani" class="btn btn-outline-secondary btn-sm">Bilgileri Değiştir</a>
+                                <button type="submit" class="btn btn-success btn-sm">Onayla ve Randevu Oluştur</button>
+                            </form>
+                        </div>
+                    }
+
+                    @if (yanit.EvcilHayvanlar.Count > 0)
+                    {
+                        <div>
+                            <h3 class="h6 mb-2">Evcil Hayvanlarım (@yanit.EvcilHayvanlar.Count)</h3>
+                            <div class="vrs-tablo-kapsayici">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Ad</th>
+                                                <th scope="col">Tür / Irk</th>
+                                                <th scope="col">Doğum Tarihi</th>
+                                                <th scope="col">Kilo</th>
+                                                <th scope="col" class="text-end">İşlem</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (EvcilHayvanDto hayvan in yanit.EvcilHayvanlar)
+                                            {
+                                                <tr>
+                                                    <td class="fw-semibold">@hayvan.Ad</td>
+                                                    <td>
+                                                        <span class="vrs-durum-rozet vrs-durum-bilgi">@hayvan.Tur</span>
+                                                        @if (!string.IsNullOrWhiteSpace(hayvan.Irk))
+                                                        {
+                                                            <span class="small text-muted ms-1">@hayvan.Irk</span>
+                                                        }
+                                                    </td>
+                                                    <td class="text-nowrap">@(hayvan.DogumTarihi.HasValue ? hayvan.DogumTarihi.Value.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : "-")</td>
+                                                    <td class="text-nowrap">@(hayvan.KiloKg.HasValue ? $"{hayvan.KiloKg.Value.ToString("0.##", CultureInfo.InvariantCulture)} kg" : "-")</td>
+                                                    <td class="text-end">
+                                                        <a asp-controller="AsiKaydi" asp-action="Index" asp-route-evcilHayvanId="@hayvan.Id"
+                                                           class="btn btn-sm btn-outline-success">Aşılar</a>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @if (yanit.AsiKayitlari.Count > 0)
+                    {
+                        <div>
+                            <h3 class="h6 mb-2">Aşı Kayıtları (@yanit.AsiKayitlari.Count)</h3>
+                            <div class="vrs-tablo-kapsayici">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Evcil Hayvan</th>
+                                                <th scope="col">Aşı Adı</th>
+                                                <th scope="col">Yapılma</th>
+                                                <th scope="col">Sonraki Doz</th>
+                                                <th scope="col">Notlar</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (AsiKaydiDto asi in yanit.AsiKayitlari)
+                                            {
+                                                string dozSinifi = "vrs-durum-notr";
+                                                string dozEtiketi = "Planlanmadı";
+                                                if (asi.SonrakiDozTarihi.HasValue)
+                                                {
+                                                    if (asi.SonrakiDozTarihi.Value < bugun)
+                                                    {
+                                                        dozSinifi = "vrs-durum-hata";
+                                                        dozEtiketi = "Gecikmiş";
+                                                    }
+                                                    else if (asi.SonrakiDozTarihi.Value <= bugun.AddDays(30))
+                                                    {
+                                                        dozSinifi = "vrs-durum-uyari";
+                                                        dozEtiketi = "Yaklaşıyor";
+                                                    }
+                                                    else
+                                                    {
+                                                        dozSinifi = "vrs-durum-basari";
+                                                        dozEtiketi = "Planlı";
+                                                    }
+                                                }
+                                                <tr>
+                                                    <td class="fw-semibold">@asi.EvcilHayvanAdi</td>
+                                                    <td>@asi.AsiAdi</td>
+                                                    <td class="text-nowrap">@asi.YapilmaTarihi.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)</td>
+                                                    <td class="text-nowrap">
+                                                        <span class="vrs-durum-rozet @dozSinifi">@dozEtiketi</span>
+                                                        @if (asi.SonrakiDozTarihi.HasValue)
+                                                        {
+                                                            <div class="small text-muted mt-1">@asi.SonrakiDozTarihi.Value.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)</div>
+                                                        }
+                                                    </td>
+                                                    <td class="small text-muted vrs-not-hucre">@(string.IsNullOrWhiteSpace(asi.Notlar) ? "-" : asi.Notlar)</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @if (yanit.Randevular.Count > 0)
+                    {
+                        <div>
+                            <h3 class="h6 mb-2">Randevularım (@yanit.Randevular.Count)</h3>
+                            <div class="vrs-tablo-kapsayici">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Tarih / Saat</th>
+                                                <th scope="col">Evcil Hayvan</th>
+                                                <th scope="col">Klinik / Hizmet</th>
+                                                <th scope="col">Hekim</th>
+                                                <th scope="col">Durum</th>
+                                                <th scope="col" class="text-end">İşlem</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (RandevuDto randevu in yanit.Randevular)
+                                            {
+                                                <tr>
+                                                    <td class="text-nowrap">
+                                                        <div class="fw-semibold">@randevu.BaslangicZamani.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)</div>
+                                                        <div class="small text-muted">
+                                                            @randevu.BaslangicZamani.ToString("HH:mm", CultureInfo.InvariantCulture) -
+                                                            @randevu.BitisZamani.ToString("HH:mm", CultureInfo.InvariantCulture)
+                                                        </div>
+                                                    </td>
+                                                    <td class="fw-semibold">@randevu.EvcilHayvanAdi</td>
+                                                    <td>
+                                                        <div>@randevu.HizmetAdi</div>
+                                                        <div class="small text-muted">@randevu.KlinikAdi</div>
+                                                    </td>
+                                                    <td>@randevu.VeterinerHekimAdi</td>
+                                                    <td>
+                                                        <span class="vrs-durum-rozet @RandevuDurumSinifiGetir(randevu.Durum)">@randevu.Durum</span>
+                                                    </td>
+                                                    <td class="text-end">
+                                                        <a asp-controller="Randevu" asp-action="Detay" asp-route-id="@randevu.Id"
+                                                           class="btn btn-sm btn-outline-primary">Detay</a>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @if (yanit.Klinikler.Count > 0)
+                    {
+                        <div>
+                            <h3 class="h6 mb-2">Klinikler (@yanit.Klinikler.Count)</h3>
+                            <div class="vrs-tablo-kapsayici">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Klinik Adı</th>
+                                                <th scope="col">Adres</th>
+                                                <th scope="col">Telefon</th>
+                                                <th scope="col">Çalışma Saatleri</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (KlinikDto klinik in yanit.Klinikler)
+                                            {
+                                                <tr>
+                                                    <td class="fw-semibold">@klinik.Ad</td>
+                                                    <td class="vrs-not-hucre small">@(string.IsNullOrWhiteSpace(klinik.Adres) ? "-" : klinik.Adres)</td>
+                                                    <td class="text-nowrap small">@(string.IsNullOrWhiteSpace(klinik.Telefon) ? "-" : klinik.Telefon)</td>
+                                                    <td class="text-nowrap">
+                                                        <span class="vrs-durum-rozet vrs-durum-notr">
+                                                            @klinik.AcilisSaati.ToString("HH:mm", CultureInfo.InvariantCulture) -
+                                                            @klinik.KapanisSaati.ToString("HH:mm", CultureInfo.InvariantCulture)
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @if (yanit.Hekimler.Count > 0)
+                    {
+                        <div>
+                            <h3 class="h6 mb-2">Veteriner Hekimler (@yanit.Hekimler.Count)</h3>
+                            <div class="vrs-tablo-kapsayici">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Ad Soyad</th>
+                                                <th scope="col">Uzmanlık</th>
+                                                <th scope="col">Klinik</th>
+                                                <th scope="col">Çalışma Saatleri</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (VeterinerHekimDto hekim in yanit.Hekimler)
+                                            {
+                                                <tr>
+                                                    <td class="fw-semibold">@hekim.AdSoyad</td>
+                                                    <td>@hekim.UzmanlikAlani</td>
+                                                    <td>@hekim.KlinikAdi</td>
+                                                    <td class="text-nowrap">
+                                                        <span class="vrs-durum-rozet vrs-durum-notr">
+                                                            @hekim.CalismaBaslangic.ToString("HH:mm", CultureInfo.InvariantCulture) -
+                                                            @hekim.CalismaBitis.ToString("HH:mm", CultureInfo.InvariantCulture)
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    @if (yanit.Hizmetler.Count > 0)
+                    {
+                        <div>
+                            <h3 class="h6 mb-2">Hizmetler (@yanit.Hizmetler.Count)</h3>
+                            <div class="vrs-tablo-kapsayici">
+                                <div class="table-responsive">
+                                    <table class="table table-hover align-middle">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Hizmet Adı</th>
+                                                <th scope="col">Klinik</th>
+                                                <th scope="col">Süre</th>
+                                                <th scope="col" class="text-end">Ücret</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (HizmetDto hizmet in yanit.Hizmetler)
+                                            {
+                                                <tr>
+                                                    <td class="fw-semibold">@hizmet.Ad</td>
+                                                    <td>@hizmet.KlinikAdi</td>
+                                                    <td class="text-nowrap">
+                                                        <span class="vrs-durum-rozet vrs-durum-notr">@hizmet.SureDakika dk</span>
+                                                    </td>
+                                                    <td class="text-end text-nowrap fw-semibold">
+                                                        @hizmet.Ucret.ToString("0.00", CultureInfo.InvariantCulture) TL
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+    </div>
+
+    <aside id="randevu-hazirlama-alani" class="col-lg-4" aria-labelledby="randevu-hazirla-baslik">
+        <div class="card vrs-kart vrs-form-kart">
+            <div class="card-header py-3">
+                <h2 id="randevu-hazirla-baslik" class="h5 mb-0">Asistan ile Randevu Hazırla</h2>
+            </div>
+            <div class="card-body p-4">
+                @if (Model.EvcilHayvanSecenekleri.Count == 0)
+                {
+                    <p class="small text-muted mb-3">
+                        Randevu hazırlayabilmek için önce hesabınıza en az bir evcil hayvan eklemelisiniz.
+                    </p>
+                    <a asp-controller="EvcilHayvan" asp-action="Olustur" class="btn btn-primary btn-sm">
+                        + Yeni Evcil Hayvan Ekle
+                    </a>
+                }
+                else
+                {
+                    <p class="small text-muted mb-3">
+                        Seçimlerinizi yaptıktan sonra önce özet kartı açılır; onayladığınızda randevu mevcut iş kurallarıyla oluşturulur.
+                    </p>
+
+                    <form asp-controller="Asistan" asp-action="RandevuOnizle" method="post" asp-antiforgery="true"
+                          id="asistanRandevuFormu" data-vrs-gonderim-metni="Özet hazırlanıyor...">
+                        <div class="mb-3">
+                            <label for="asistanEvcilHayvanId" class="form-label">Evcil Hayvan</label>
+                            <select id="asistanEvcilHayvanId" name="RandevuOnayFormu.EvcilHayvanId" class="form-select" required>
+                                <option value="">Evcil hayvan seçiniz...</option>
+                                @foreach (EvcilHayvanDto hayvan in Model.EvcilHayvanSecenekleri)
+                                {
+                                    bool secili = Model.RandevuOnayFormu.EvcilHayvanId == hayvan.Id;
+                                    <option value="@hayvan.Id" selected="@(secili ? "selected" : null)">
+                                        @hayvan.Ad (@hayvan.Tur)
+                                    </option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="asistanKlinikId" class="form-label">Klinik</label>
+                            <select id="asistanKlinikId" name="RandevuOnayFormu.KlinikId" class="form-select" required>
+                                <option value="">Klinik seçiniz...</option>
+                                @foreach (KlinikDto klinik in Model.KlinikSecenekleri)
+                                {
+                                    bool secili = Model.RandevuOnayFormu.KlinikId == klinik.Id;
+                                    <option value="@klinik.Id" selected="@(secili ? "selected" : null)">
+                                        @klinik.Ad (@klinik.AcilisSaati.ToString("HH:mm", CultureInfo.InvariantCulture)-@klinik.KapanisSaati.ToString("HH:mm", CultureInfo.InvariantCulture))
+                                    </option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="asistanHizmetId" class="form-label">Hizmet</label>
+                            <select id="asistanHizmetId" name="RandevuOnayFormu.HizmetId" class="form-select" required>
+                                <option value="">Hizmet seçiniz...</option>
+                                @foreach (HizmetDto hizmet in Model.HizmetSecenekleri)
+                                {
+                                    bool secili = Model.RandevuOnayFormu.HizmetId == hizmet.Id;
+                                    <option value="@hizmet.Id"
+                                            data-klinik-id="@hizmet.KlinikId"
+                                            selected="@(secili ? "selected" : null)">
+                                        @hizmet.Ad (@hizmet.SureDakika dk — @hizmet.Ucret.ToString("0.00", CultureInfo.InvariantCulture) TL)
+                                    </option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="asistanHekimId" class="form-label">Veteriner Hekim</label>
+                            <select id="asistanHekimId" name="RandevuOnayFormu.VeterinerHekimId" class="form-select" required>
+                                <option value="">Veteriner hekim seçiniz...</option>
+                                @foreach (VeterinerHekimDto hekim in Model.HekimSecenekleri)
+                                {
+                                    bool secili = Model.RandevuOnayFormu.VeterinerHekimId == hekim.Id;
+                                    <option value="@hekim.Id"
+                                            data-klinik-id="@hekim.KlinikId"
+                                            selected="@(secili ? "selected" : null)">
+                                        @hekim.AdSoyad (@hekim.CalismaBaslangic.ToString("HH:mm", CultureInfo.InvariantCulture)-@hekim.CalismaBitis.ToString("HH:mm", CultureInfo.InvariantCulture))
+                                    </option>
+                                }
+                            </select>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-6">
+                                <label for="asistanRandevuTarihi" class="form-label">Tarih</label>
+                                <input id="asistanRandevuTarihi"
+                                       name="RandevuOnayFormu.RandevuTarihi"
+                                       type="date"
+                                       min="@bugunStr"
+                                       max="@enIleriTarihStr"
+                                       value="@(Model.RandevuOnayFormu.RandevuTarihi?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty)"
+                                       class="form-control"
+                                       required />
+                            </div>
+                            <div class="col-6">
+                                <label for="asistanRandevuSaati" class="form-label">Saat</label>
+                                <input id="asistanRandevuSaati"
+                                       name="RandevuOnayFormu.RandevuSaati"
+                                       type="time"
+                                       value="@(Model.RandevuOnayFormu.RandevuSaati?.ToString("HH:mm", CultureInfo.InvariantCulture) ?? string.Empty)"
+                                       class="form-control"
+                                       required />
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="asistanNotlar" class="form-label">Not (İsteğe Bağlı)</label>
+                            <textarea id="asistanNotlar"
+                                      name="RandevuOnayFormu.Notlar"
+                                      maxlength="500"
+                                      rows="2"
+                                      class="form-control"
+                                      placeholder="Kısa bir not ekleyebilirsiniz...">@Model.RandevuOnayFormu.Notlar</textarea>
+                        </div>
+
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-primary">Randevu Özetini Hazırla</button>
+                            <a asp-controller="Randevu" asp-action="Olustur" class="btn btn-outline-secondary btn-sm">
+                                Detaylı Saat Seçici ile Randevu Al
+                            </a>
+                        </div>
+                    </form>
+                }
+            </div>
+        </div>
+    </aside>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            'use strict';
+
+            var klinikSecim = document.getElementById('asistanKlinikId');
+            var hizmetSecim = document.getElementById('asistanHizmetId');
+            var hekimSecim = document.getElementById('asistanHekimId');
+
+            if (!klinikSecim || !hizmetSecim || !hekimSecim) {
+                return;
+            }
+
+            function secenekleriSuz(secimElemani, seciliKlinikId) {
+                var seciliDegerGecerli = false;
+
+                Array.prototype.forEach.call(secimElemani.options, function (secenek) {
+                    var klinikId = secenek.getAttribute('data-klinik-id');
+                    if (!klinikId) {
+                        secenek.hidden = false;
+                        secenek.disabled = false;
+                        return;
+                    }
+
+                    var uyumlu = !seciliKlinikId || klinikId === seciliKlinikId;
+                    secenek.hidden = !uyumlu;
+                    secenek.disabled = !uyumlu;
+
+                    if (uyumlu && secenek.selected) {
+                        seciliDegerGecerli = true;
+                    }
+                });
+
+                if (secimElemani.value && !seciliDegerGecerli) {
+                    secimElemani.value = '';
+                }
+            }
+
+            function klinikDegisiminiUygula() {
+                var seciliKlinikId = klinikSecim.value;
+                secenekleriSuz(hizmetSecim, seciliKlinikId);
+                secenekleriSuz(hekimSecim, seciliKlinikId);
+            }
+
+            klinikSecim.addEventListener('change', klinikDegisiminiUygula);
+            klinikDegisiminiUygula();
+        })();
+    </script>
+}

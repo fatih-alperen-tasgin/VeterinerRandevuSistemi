@@ -38,7 +38,7 @@
     <a class="visually-hidden-focusable vrs-atla-link" href="#ana-icerik">Ana içeriğe geç</a>
 
     <header class="vrs-ust-alan sticky-top">
-        <nav class="navbar navbar-expand-lg navbar-dark vrs-navbar" aria-label="Ana gezinme">
+        <nav class="navbar navbar-expand-xl navbar-dark vrs-navbar" aria-label="Ana gezinme">
             <div class="container">
                 <a class="navbar-brand vrs-marka d-inline-flex align-items-center gap-2" asp-area="" asp-controller="Home" asp-action="Index">
                     <span class="vrs-marka-ikon" aria-hidden="true">
@@ -53,7 +53,7 @@
                     <span class="navbar-toggler-icon"></span>
                 </button>
                 <div class="navbar-collapse collapse" id="anaMenu">
-                    <ul class="navbar-nav me-auto my-2 my-lg-0 gap-lg-1">
+                    <ul class="navbar-nav me-auto my-2 my-xl-0 vrs-nav-liste">
                         <li class="nav-item">
                             <a class="nav-link vrs-nav-link @(AktifMi("Home", "Index") ? "active" : string.Empty)"
                                aria-current="@(AktifMi("Home", "Index") ? "page" : null)"
@@ -85,6 +85,11 @@
                                 <a class="nav-link vrs-nav-link @(AktifMi("Randevu") ? "active" : string.Empty)"
                                    aria-current="@(AktifMi("Randevu") ? "page" : null)"
                                    asp-controller="Randevu" asp-action="Index">Randevular</a>
+                            </li>
+                            <li class="nav-item">
+                                <a class="nav-link vrs-nav-link @(AktifMi("Asistan") ? "active" : string.Empty)"
+                                   aria-current="@(AktifMi("Asistan") ? "page" : null)"
+                                   asp-controller="Asistan" asp-action="Index">Asistan</a>
                             </li>
                         }
                         else if (veterinerMi)
@@ -120,32 +125,32 @@
                         }
                     </ul>
 
-                    <ul class="navbar-nav align-items-lg-center gap-2 vrs-kullanici-alan">
+                    <ul class="navbar-nav align-items-xl-center vrs-kullanici-alan">
                         @if (girisYapildiMi)
                         {
                             <li class="nav-item">
-                                <div class="vrs-kullanici-kart d-inline-flex align-items-center gap-2">
-                                    <span class="badge vrs-rol-rozet @rolRozetSinifi">@rolEtiketi</span>
-                                    <span class="vrs-kullanici-ad small">@User.Identity?.Name</span>
+                                <div class="vrs-kullanici-grup">
+                                    <div class="vrs-kullanici-kart d-inline-flex align-items-center gap-2" title="@User.Identity?.Name">
+                                        <span class="badge vrs-rol-rozet @rolRozetSinifi">@rolEtiketi</span>
+                                        <span class="vrs-kullanici-ad small">@User.Identity?.Name</span>
+                                    </div>
+                                    <form asp-controller="Hesap" asp-action="Cikis" method="post" asp-antiforgery="true" class="d-inline-flex m-0">
+                                        <button type="submit" class="btn btn-outline-light btn-sm vrs-cikis-buton">Çıkış Yap</button>
+                                    </form>
                                 </div>
-                            </li>
-                            <li class="nav-item">
-                                <form asp-controller="Hesap" asp-action="Cikis" method="post" asp-antiforgery="true" class="d-inline">
-                                    <button type="submit" class="btn btn-outline-light btn-sm vrs-cikis-buton">Çıkış Yap</button>
-                                </form>
                             </li>
                         }
                         else
                         {
                             <li class="nav-item">
-                                <a class="btn btn-outline-light btn-sm @(AktifMi("Hesap", "Giris") ? "active" : string.Empty)"
-                                   aria-current="@(AktifMi("Hesap", "Giris") ? "page" : null)"
-                                   asp-controller="Hesap" asp-action="Giris">Giriş Yap</a>
-                            </li>
-                            <li class="nav-item">
-                                <a class="btn btn-light btn-sm vrs-kayit-buton fw-semibold @(AktifMi("Hesap", "Kayit") ? "active" : string.Empty)"
-                                   aria-current="@(AktifMi("Hesap", "Kayit") ? "page" : null)"
-                                   asp-controller="Hesap" asp-action="Kayit">Üye Ol</a>
+                                <div class="vrs-misafir-grup">
+                                    <a class="btn btn-outline-light btn-sm vrs-giris-buton @(AktifMi("Hesap", "Giris") ? "active" : string.Empty)"
+                                       aria-current="@(AktifMi("Hesap", "Giris") ? "page" : null)"
+                                       asp-controller="Hesap" asp-action="Giris">Giriş Yap</a>
+                                    <a class="btn btn-light btn-sm vrs-kayit-buton fw-semibold @(AktifMi("Hesap", "Kayit") ? "active" : string.Empty)"
+                                       aria-current="@(AktifMi("Hesap", "Kayit") ? "page" : null)"
+                                       asp-controller="Hesap" asp-action="Kayit">Üye Ol</a>
+                                </div>
                             </li>
                         }
                     </ul>

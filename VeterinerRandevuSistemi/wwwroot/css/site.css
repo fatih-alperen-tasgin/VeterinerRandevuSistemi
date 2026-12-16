@@ -136,6 +136,91 @@ button:focus-visible,
   box-shadow: none;
 }
 
+/* Ust Gezinme Cubugu Kapsamsiz TagHelper Kurallari */
+.vrs-navbar .vrs-marka {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.vrs-navbar .navbar-nav .vrs-nav-link {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  border-radius: var(--vrs-yaricap-sm);
+  padding: 0.42rem 0.55rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.9);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.vrs-navbar .navbar-nav .vrs-nav-link:hover,
+.vrs-navbar .navbar-nav .vrs-nav-link:focus-visible {
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #ffffff;
+}
+
+.vrs-navbar .navbar-nav .vrs-nav-link.active,
+.vrs-navbar .navbar-nav .vrs-nav-link[aria-current="page"] {
+  background-color: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.vrs-navbar .vrs-giris-buton,
+.vrs-navbar .vrs-kayit-buton,
+.vrs-navbar .vrs-cikis-buton {
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.2;
+}
+
+@media (min-width: 1200px) and (max-width: 1399.98px) {
+  .vrs-navbar .vrs-marka {
+    font-size: 0.92rem;
+    margin-right: 0.5rem;
+  }
+
+  .vrs-navbar .vrs-nav-liste {
+    gap: 0.08rem;
+  }
+
+  .vrs-navbar .navbar-nav .vrs-nav-link {
+    padding: 0.38rem 0.4rem;
+    font-size: 0.8125rem;
+  }
+
+  .vrs-navbar .vrs-kullanici-alan {
+    margin-left: 0.45rem;
+  }
+
+  .vrs-navbar .vrs-kullanici-ad {
+    max-width: 6.75rem;
+  }
+
+  .vrs-navbar .vrs-cikis-buton {
+    padding: 0.26rem 0.55rem;
+    font-size: 0.79rem;
+  }
+}
+
+@media (min-width: 1400px) {
+  .vrs-navbar .navbar-nav .vrs-nav-link {
+    padding: 0.45rem 0.72rem;
+    font-size: 0.92rem;
+  }
+}
+
+@media (max-width: 1199.98px) {
+  .vrs-navbar .navbar-nav .vrs-nav-link {
+    width: 100%;
+    white-space: normal;
+    padding: 0.55rem 0.75rem;
+    font-size: 0.94rem;
+  }
+}
+
 /* Bootstrap Buton Uyumu */
 .btn {
   border-radius: var(--vrs-yaricap-sm);
@@ -631,4 +716,43 @@ button:focus-visible,
 .vrs-asistan-randevu-alani .form-select,
 .vrs-asistan-randevu-alani .form-control {
   scroll-margin-top: 6rem;
+}
+
+.vrs-asistan-kpi-kart {
+  background-color: var(--vrs-yuzey-ikincil);
+  border: 1px solid var(--vrs-kenar);
+  border-radius: var(--vrs-yaricap-md);
+  padding: 0.9rem 1rem;
+  height: 100%;
+}
+
+.vrs-asistan-kpi-etiket {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--vrs-metin-soluk);
+  margin-bottom: 0.25rem;
+}
+
+.vrs-asistan-kpi-deger {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--vrs-metin);
+  line-height: 1.25;
+  margin-bottom: 0.2rem;
+}
+
+.vrs-asistan-odak-hedef {
+  scroll-margin-top: 5.5rem;
+}
+
+.vrs-asistan-odak-hedef:focus {
+  outline: 2px solid var(--vrs-odak);
+  outline-offset: 2px;
+}
+
+.vrs-asistan-odak-hedef:focus:not(:focus-visible) {
+  outline: none;
+  box-shadow: 0 0 0 0.2rem rgba(13, 148, 136, 0.2);
 }

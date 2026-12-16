@@ -20,4 +20,12 @@ public interface IAsistanServisi
     Task<AsistanSayfaViewModel> RandevuOnaylaVeOlusturAsync(
         AsistanRandevuOnayViewModel form,
         CancellationToken iptalBelirteci = default);
+
+    Task<AsistanSayfaViewModel> RandevuDurumOnizleAsync(
+        AsistanRandevuDurumOnayViewModel form,
+        CancellationToken iptalBelirteci = default);
+
+    Task<AsistanSayfaViewModel> RandevuDurumOnaylaAsync(
+        AsistanRandevuDurumOnayViewModel form,
+        CancellationToken iptalBelirteci = default);
 }

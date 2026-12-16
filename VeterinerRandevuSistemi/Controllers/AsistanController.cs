@@ -6,7 +6,7 @@ using VeterinerRandevuSistemi.ViewModels;
 
 namespace VeterinerRandevuSistemi.Controllers;
 
-[Authorize(Roles = VeriBaslatici.RolUye)]
+[Authorize(Roles = VeriBaslatici.RolUye + "," + VeriBaslatici.RolAdmin)]
 public class AsistanController : Controller
 {
     private readonly IAsistanServisi _asistanServisi;
@@ -37,6 +37,7 @@ public class AsistanController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = VeriBaslatici.RolUye)]
     public async Task<IActionResult> RandevuOnizle(
         [Bind(Prefix = "RandevuOnayFormu")] AsistanRandevuOnayViewModel form,
         CancellationToken iptalBelirteci = default)
@@ -47,12 +48,40 @@ public class AsistanController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
+    [Authorize(Roles = VeriBaslatici.RolUye)]
     public async Task<IActionResult> RandevuOnayla(
         [Bind(Prefix = "RandevuOnayFormu")] AsistanRandevuOnayViewModel form,
         CancellationToken iptalBelirteci = default)
     {
         AsistanSayfaViewModel model = await _asistanServisi.RandevuOnaylaVeOlusturAsync(form, iptalBelirteci);
         if (model.Yanit?.Basarili == true && model.Yanit.OlusturulanRandevu != null)
+        {
+            TempData["BasariMesaji"] = model.Yanit.OzetMesaj;
+        }
+
+        return View("Index", model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = VeriBaslatici.RolAdmin)]
+    public async Task<IActionResult> RandevuDurumOnizle(
+        [Bind(Prefix = "RandevuDurumFormu")] AsistanRandevuDurumOnayViewModel form,
+        CancellationToken iptalBelirteci = default)
+    {
+        AsistanSayfaViewModel model = await _asistanServisi.RandevuDurumOnizleAsync(form, iptalBelirteci);
+        return View("Index", model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [Authorize(Roles = VeriBaslatici.RolAdmin)]
+    public async Task<IActionResult> RandevuDurumOnayla(
+        [Bind(Prefix = "RandevuDurumFormu")] AsistanRandevuDurumOnayViewModel form,
+        CancellationToken iptalBelirteci = default)
+    {
+        AsistanSayfaViewModel model = await _asistanServisi.RandevuDurumOnaylaAsync(form, iptalBelirteci);
+        if (model.Yanit?.Basarili == true && model.Yanit.GuncellenenRandevu != null)
         {
             TempData["BasariMesaji"] = model.Yanit.OzetMesaj;
         }

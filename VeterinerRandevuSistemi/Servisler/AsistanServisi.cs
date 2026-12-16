@@ -11,31 +11,47 @@ public class AsistanServisi : IAsistanServisi
     private const int SecenekSayfaBoyutu = 100;
     private const int MaksimumSoruUzunlugu = 300;
     private const int MaksimumNotUzunlugu = 500;
+    private const int MaksimumMuayeneNotuUzunlugu = 1000;
+
+    private static readonly string[] GecerliRandevuDurumlari =
+    [
+        RandevuServisi.DurumBekliyor,
+        RandevuServisi.DurumOnaylandi,
+        RandevuServisi.DurumReddedildi,
+        RandevuServisi.DurumTamamlandi,
+        RandevuServisi.DurumIptalEdildi
+    ];
 
     private static readonly Regex IsoTarihDeseni = new(@"\b(20\d{2})-(\d{2})-(\d{2})\b", RegexOptions.Compiled);
     private static readonly Regex TrTarihDeseni = new(@"\b(\d{1,2})\.(\d{1,2})\.(20\d{2})\b", RegexOptions.Compiled);
     private static readonly Regex SaatDeseni = new(@"\b([01]?\d|2[0-3])[:.]([0-5]\d)\b", RegexOptions.Compiled);
     private static readonly Regex SaatKelimeDeseni = new(@"\bsaat\s+([01]?\d|2[0-3])\b", RegexOptions.Compiled);
+    private static readonly Regex RandevuNoDeseni = new(@"(?:#\s*(\d+)|\brandevu\s*(?:no|numarasi|id)?\s*[:#]?\s*(\d+)\b|\b(\d+)\s*(?:nolu|numarali|id)\b)", RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     private readonly IMcpSorguServisi _mcpSorguServisi;
     private readonly IMcpIslemServisi _mcpIslemServisi;
+    private readonly IMcpKimlikBaglami _kimlikBaglami;
 
     public AsistanServisi(
         IMcpSorguServisi mcpSorguServisi,
-        IMcpIslemServisi mcpIslemServisi)
+        IMcpIslemServisi mcpIslemServisi,
+        IMcpKimlikBaglami kimlikBaglami)
     {
         _mcpSorguServisi = mcpSorguServisi
             ?? throw new ArgumentNullException(nameof(mcpSorguServisi));
         _mcpIslemServisi = mcpIslemServisi
             ?? throw new ArgumentNullException(nameof(mcpIslemServisi));
+        _kimlikBaglami = kimlikBaglami
+            ?? throw new ArgumentNullException(nameof(kimlikBaglami));
     }
 
     public async Task<AsistanSayfaViewModel> SayfaHazirlaAsync(
         string? varsayilanKomut = null,
         CancellationToken iptalBelirteci = default)
     {
+        bool yoneticiMi = _kimlikBaglami.AdminMi;
         string komut = string.IsNullOrWhiteSpace(varsayilanKomut)
-            ? "ozet"
+            ? (yoneticiMi ? "rapor_ozeti" : "ozet")
             : varsayilanKomut.Trim().ToLowerInvariant();
 
         return await SorgulaAsync(null, komut, iptalBelirteci);
@@ -47,6 +63,15 @@ public class AsistanServisi : IAsistanServisi
         CancellationToken iptalBelirteci = default)
     {
         AsistanSayfaViewModel model = await TemelSayfaModeliOlusturAsync(iptalBelirteci);
+        if (!model.YoneticiMi && !model.UyeMi)
+        {
+            model.Yanit = HataYanitiOlustur(
+                "yetkisiz",
+                "Erişim Yetkisi Bulunmuyor",
+                "Asistan modülü yalnızca Üye ve Yönetici rolleri için kullanılabilir.",
+                McpHataKodu.YetkisizErisim);
+            return model;
+        }
 
         string? temizSoru = string.IsNullOrWhiteSpace(soru) ? null : soru.Trim();
         if (temizSoru != null && temizSoru.Length > MaksimumSoruUzunlugu)
@@ -56,67 +81,12 @@ public class AsistanServisi : IAsistanServisi
 
         model.Soru = temizSoru;
 
-        string niyet = NiyetBelirle(temizSoru, hizliKomut);
-        model.SeciliKomut = niyet;
-
-        if (niyet == "ozet")
+        if (model.YoneticiMi)
         {
-            model.Yanit = await OzetYanitiOlusturAsync(iptalBelirteci);
-            return model;
+            return await YoneticiSorgulaAsync(model, temizSoru, hizliKomut, iptalBelirteci);
         }
 
-        if (niyet == "hayvanlar")
-        {
-            model.Yanit = await HayvanlarYanitiOlusturAsync(temizSoru, model.EvcilHayvanSecenekleri, iptalBelirteci);
-            return model;
-        }
-
-        if (niyet == "asilar")
-        {
-            model.Yanit = await AsilarYanitiOlusturAsync(temizSoru, model.EvcilHayvanSecenekleri, iptalBelirteci);
-            return model;
-        }
-
-        if (niyet == "randevular")
-        {
-            model.Yanit = await RandevularYanitiOlusturAsync(temizSoru, iptalBelirteci);
-            return model;
-        }
-
-        if (niyet == "klinikler")
-        {
-            model.Yanit = await KliniklerYanitiOlusturAsync(iptalBelirteci);
-            return model;
-        }
-
-        if (niyet == "hizmetler")
-        {
-            model.Yanit = await HizmetlerYanitiOlusturAsync(iptalBelirteci);
-            return model;
-        }
-
-        if (niyet == "hekimler")
-        {
-            model.Yanit = await HekimlerYanitiOlusturAsync(temizSoru, model.KlinikSecenekleri, iptalBelirteci);
-            return model;
-        }
-
-        if (niyet == "calisma_saatleri")
-        {
-            model.Yanit = await CalismaSaatleriYanitiOlusturAsync(temizSoru, model.KlinikSecenekleri, iptalBelirteci);
-            return model;
-        }
-
-        if (niyet == "randevu_hazirla")
-        {
-            AsistanRandevuOnayViewModel taslak = DogalDildenRandevuTaslagiCikar(temizSoru, model);
-            model.RandevuOnayFormu = taslak;
-            model.Yanit = await RandevuTaslakYanitiOlusturAsync(taslak, model, iptalBelirteci);
-            return model;
-        }
-
-        model.Yanit = YardimYanitiOlustur(temizSoru);
-        return model;
+        return await UyeSorgulaAsync(model, temizSoru, hizliKomut, iptalBelirteci);
     }
 
     public async Task<AsistanSayfaViewModel> RandevuOnizleAsync(
@@ -124,6 +94,16 @@ public class AsistanServisi : IAsistanServisi
         CancellationToken iptalBelirteci = default)
     {
         AsistanSayfaViewModel model = await TemelSayfaModeliOlusturAsync(iptalBelirteci);
+        if (!model.UyeMi)
+        {
+            model.Yanit = HataYanitiOlustur(
+                "yetkisiz",
+                "İşlem Yetkisi Bulunmuyor",
+                "Asistan üzerinden yeni randevu oluşturma akışı yalnızca Üye rolüne açıktır.",
+                McpHataKodu.YetkisizErisim);
+            return model;
+        }
+
         model.SeciliKomut = "randevu_hazirla";
         model.RandevuOnayFormu = form ?? new AsistanRandevuOnayViewModel();
         model.RandevuOnayFormu.OnayHazirMi = false;
@@ -152,7 +132,7 @@ public class AsistanServisi : IAsistanServisi
             Basarili = true,
             NiyetKodu = "randevu_onizleme",
             Baslik = "Randevu Onay Özeti Hazır",
-            OzetMesaj = "Aşağıdaki randevu özetini kontrol edip onayladığınızda randevunuz mevcut klinik ve çakışma kurallarıyla oluşturulacaktır.",
+            OzetMesaj = "Randevu özetini kontrol edip \"Onayla ve Randevu Oluştur\" butonuna tıkladığınızda randevunuz mevcut klinik ve çakışma kurallarıyla oluşturulacaktır.",
             OnayBekleyenRandevu = model.RandevuOnayFormu
         };
 
@@ -164,6 +144,16 @@ public class AsistanServisi : IAsistanServisi
         CancellationToken iptalBelirteci = default)
     {
         AsistanSayfaViewModel model = await TemelSayfaModeliOlusturAsync(iptalBelirteci);
+        if (!model.UyeMi)
+        {
+            model.Yanit = HataYanitiOlustur(
+                "yetkisiz",
+                "İşlem Yetkisi Bulunmuyor",
+                "Asistan üzerinden yeni randevu oluşturma akışı yalnızca Üye rolüne açıktır.",
+                McpHataKodu.YetkisizErisim);
+            return model;
+        }
+
         model.SeciliKomut = "randevu_hazirla";
         model.RandevuOnayFormu = form ?? new AsistanRandevuOnayViewModel();
         model.RandevuOnayFormu.OnayHazirMi = false;
@@ -232,9 +222,297 @@ public class AsistanServisi : IAsistanServisi
         return model;
     }
 
+    public async Task<AsistanSayfaViewModel> RandevuDurumOnizleAsync(
+        AsistanRandevuDurumOnayViewModel form,
+        CancellationToken iptalBelirteci = default)
+    {
+        AsistanSayfaViewModel model = await TemelSayfaModeliOlusturAsync(iptalBelirteci);
+        if (!model.YoneticiMi)
+        {
+            model.Yanit = HataYanitiOlustur(
+                "yetkisiz",
+                "İşlem Yetkisi Bulunmuyor",
+                "Randevu durum ve muayene notu güncelleme işlemi yalnızca Yönetici rolüne açıktır.",
+                McpHataKodu.YetkisizErisim);
+            return model;
+        }
+
+        model.SeciliKomut = "randevu_yonet";
+        model.RandevuDurumFormu = form ?? new AsistanRandevuDurumOnayViewModel();
+        model.RandevuDurumFormu.OnayHazirMi = false;
+
+        string? dogrulamaHatasi = await RandevuDurumFormunuDogrulaVeZenginlestirAsync(
+            model.RandevuDurumFormu,
+            iptalBelirteci);
+
+        if (!string.IsNullOrWhiteSpace(dogrulamaHatasi))
+        {
+            model.Yanit = new AsistanYanitViewModel
+            {
+                Basarili = false,
+                NiyetKodu = "randevu_durum_onizleme",
+                Baslik = "Durum Güncelleme Özeti Hazırlanamadı",
+                OzetMesaj = dogrulamaHatasi,
+                HataKodu = McpHataKodu.GecersizGirdi
+            };
+            return model;
+        }
+
+        model.RandevuDurumFormu.OnayHazirMi = true;
+        model.Yanit = new AsistanYanitViewModel
+        {
+            Basarili = true,
+            NiyetKodu = "randevu_durum_onizleme",
+            Baslik = "Durum ve Muayene Notu Güncelleme Özeti Hazır",
+            OzetMesaj = "Özet kartını inceleyip \"Onayla ve Güncelle\" butonuna tıkladığınızda randevu durumu ve muayene notu mevcut iş kurallarıyla kaydedilecektir.",
+            OnayBekleyenDurumGuncelleme = model.RandevuDurumFormu
+        };
+
+        return model;
+    }
+
+    public async Task<AsistanSayfaViewModel> RandevuDurumOnaylaAsync(
+        AsistanRandevuDurumOnayViewModel form,
+        CancellationToken iptalBelirteci = default)
+    {
+        AsistanSayfaViewModel model = await TemelSayfaModeliOlusturAsync(iptalBelirteci);
+        if (!model.YoneticiMi)
+        {
+            model.Yanit = HataYanitiOlustur(
+                "yetkisiz",
+                "İşlem Yetkisi Bulunmuyor",
+                "Randevu durum ve muayene notu güncelleme işlemi yalnızca Yönetici rolüne açıktır.",
+                McpHataKodu.YetkisizErisim);
+            return model;
+        }
+
+        model.SeciliKomut = "randevu_yonet";
+        model.RandevuDurumFormu = form ?? new AsistanRandevuDurumOnayViewModel();
+        model.RandevuDurumFormu.OnayHazirMi = false;
+
+        string? dogrulamaHatasi = await RandevuDurumFormunuDogrulaVeZenginlestirAsync(
+            model.RandevuDurumFormu,
+            iptalBelirteci);
+
+        if (!string.IsNullOrWhiteSpace(dogrulamaHatasi))
+        {
+            model.Yanit = new AsistanYanitViewModel
+            {
+                Basarili = false,
+                NiyetKodu = "randevu_durum_onizleme",
+                Baslik = "Randevu Güncellenemedi",
+                OzetMesaj = dogrulamaHatasi,
+                HataKodu = McpHataKodu.GecersizGirdi
+            };
+            return model;
+        }
+
+        McpYanitDto<RandevuDto> islemSonucu = await _mcpIslemServisi.RandevuDurumVeNotGuncelleAsync(
+            model.RandevuDurumFormu.RandevuId,
+            model.RandevuDurumFormu.YeniDurum,
+            model.RandevuDurumFormu.MuayeneNotu,
+            iptalBelirteci);
+
+        if (!islemSonucu.Basarili || islemSonucu.Veri == null)
+        {
+            model.RandevuDurumFormu.OnayHazirMi = true;
+            model.Yanit = new AsistanYanitViewModel
+            {
+                Basarili = false,
+                NiyetKodu = "randevu_durum_onizleme",
+                Baslik = "Randevu Güncellenemedi",
+                OzetMesaj = islemSonucu.Mesaj,
+                HataKodu = islemSonucu.HataKodu,
+                OnayBekleyenDurumGuncelleme = model.RandevuDurumFormu,
+                BilgiMaddeleri = new List<string>
+                {
+                    "Durum seçimini veya muayene notunu gözden geçirip yeniden önizleme oluşturabilirsiniz."
+                }
+            };
+            return model;
+        }
+
+        // Guncelleme sonrasi yonetici secenek listesini tazele.
+        McpYanitDto<SayfaliSonucDto<RandevuDto>> guncelRandevular =
+            await _mcpSorguServisi.RandevulariListeleAsync(null, null, null, 1, SecenekSayfaBoyutu, iptalBelirteci);
+        if (guncelRandevular.Basarili && guncelRandevular.Veri != null)
+        {
+            model.YoneticiRandevuSecenekleri = guncelRandevular.Veri.Ogeler;
+        }
+
+        model.RandevuDurumFormu = VarsayilanYoneticiDurumFormuOlustur(model.YoneticiRandevuSecenekleri);
+        model.Yanit = new AsistanYanitViewModel
+        {
+            Basarili = true,
+            NiyetKodu = "randevu_durum_guncellendi",
+            Baslik = "Randevu Güncellendi",
+            OzetMesaj = islemSonucu.Mesaj,
+            GuncellenenRandevu = islemSonucu.Veri
+        };
+
+        return model;
+    }
+
+    private async Task<AsistanSayfaViewModel> UyeSorgulaAsync(
+        AsistanSayfaViewModel model,
+        string? temizSoru,
+        string? hizliKomut,
+        CancellationToken iptalBelirteci)
+    {
+        string niyet = UyeNiyetBelirle(temizSoru, hizliKomut);
+        model.SeciliKomut = niyet;
+
+        if (niyet == "ozet")
+        {
+            model.Yanit = await OzetYanitiOlusturAsync(iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "hayvanlar")
+        {
+            model.Yanit = await HayvanlarYanitiOlusturAsync(temizSoru, model.EvcilHayvanSecenekleri, yoneticiMi: false, iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "asilar")
+        {
+            model.Yanit = await AsilarYanitiOlusturAsync(temizSoru, model.EvcilHayvanSecenekleri, yoneticiMi: false, iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "randevular")
+        {
+            model.Yanit = await RandevularYanitiOlusturAsync(temizSoru, zorunluDurum: null, yoneticiMi: false, iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "klinikler")
+        {
+            model.Yanit = await KliniklerYanitiOlusturAsync(iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "hizmetler")
+        {
+            model.Yanit = await HizmetlerYanitiOlusturAsync(iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "hekimler")
+        {
+            model.Yanit = await HekimlerYanitiOlusturAsync(temizSoru, model.KlinikSecenekleri, iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "calisma_saatleri")
+        {
+            model.Yanit = await CalismaSaatleriYanitiOlusturAsync(temizSoru, model.KlinikSecenekleri, iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "randevu_hazirla")
+        {
+            AsistanRandevuOnayViewModel taslak = DogalDildenRandevuTaslagiCikar(temizSoru, model);
+            model.RandevuOnayFormu = taslak;
+            model.Yanit = await RandevuTaslakYanitiOlusturAsync(taslak, model, iptalBelirteci);
+            return model;
+        }
+
+        model.Yanit = UyeYardimYanitiOlustur(temizSoru);
+        return model;
+    }
+
+    private async Task<AsistanSayfaViewModel> YoneticiSorgulaAsync(
+        AsistanSayfaViewModel model,
+        string? temizSoru,
+        string? hizliKomut,
+        CancellationToken iptalBelirteci)
+    {
+        string niyet = YoneticiNiyetBelirle(temizSoru, hizliKomut);
+        model.SeciliKomut = niyet;
+
+        if (niyet == "rapor_ozeti")
+        {
+            model.Yanit = await YoneticiRaporOzetiYanitiOlusturAsync(temizSoru, iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "bekleyen_randevular")
+        {
+            model.Yanit = await RandevularYanitiOlusturAsync(
+                temizSoru,
+                zorunluDurum: RandevuServisi.DurumBekliyor,
+                yoneticiMi: true,
+                iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "randevular")
+        {
+            model.Yanit = await RandevularYanitiOlusturAsync(temizSoru, zorunluDurum: null, yoneticiMi: true, iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "asilar")
+        {
+            model.Yanit = await AsilarYanitiOlusturAsync(temizSoru, model.EvcilHayvanSecenekleri, yoneticiMi: true, iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "hayvanlar")
+        {
+            model.Yanit = await HayvanlarYanitiOlusturAsync(temizSoru, model.EvcilHayvanSecenekleri, yoneticiMi: true, iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "klinikler")
+        {
+            model.Yanit = await KliniklerYanitiOlusturAsync(iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "hizmetler")
+        {
+            model.Yanit = await HizmetlerYanitiOlusturAsync(iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "hekimler")
+        {
+            model.Yanit = await HekimlerYanitiOlusturAsync(temizSoru, model.KlinikSecenekleri, iptalBelirteci);
+            return model;
+        }
+
+        if (niyet == "randevu_yonet")
+        {
+            AsistanRandevuDurumOnayViewModel taslak = DogalDildenDurumTaslagiCikar(temizSoru, model.YoneticiRandevuSecenekleri);
+            model.RandevuDurumFormu = taslak;
+            model.Yanit = await YoneticiDurumTaslakYanitiOlusturAsync(taslak, model.YoneticiRandevuSecenekleri, iptalBelirteci);
+            return model;
+        }
+
+        model.Yanit = YoneticiYardimYanitiOlustur(temizSoru);
+        return model;
+    }
+
     private async Task<AsistanSayfaViewModel> TemelSayfaModeliOlusturAsync(CancellationToken iptalBelirteci)
     {
+        bool yoneticiMi = _kimlikBaglami.AdminMi;
+        bool uyeMi = !yoneticiMi && _kimlikBaglami.UyeMi;
+
         McpYanitDto<McpKullaniciOzetDto> oturum = _mcpSorguServisi.OturumBilgisiGetir();
+
+        AsistanSayfaViewModel model = new AsistanSayfaViewModel
+        {
+            YoneticiMi = yoneticiMi,
+            UyeMi = uyeMi,
+            OturumEposta = oturum.Basarili && oturum.Veri != null ? oturum.Veri.Eposta : string.Empty
+        };
+
+        if (!yoneticiMi && !uyeMi)
+        {
+            return model;
+        }
 
         McpYanitDto<SayfaliSonucDto<EvcilHayvanDto>> hayvanYaniti =
             await _mcpSorguServisi.EvcilHayvanlariListeleAsync(1, SecenekSayfaBoyutu, iptalBelirteci);
@@ -245,24 +523,33 @@ public class AsistanServisi : IAsistanServisi
         McpYanitDto<SayfaliSonucDto<VeterinerHekimDto>> hekimYaniti =
             await _mcpSorguServisi.HekimleriListeleAsync(null, 1, SecenekSayfaBoyutu, iptalBelirteci);
 
-        AsistanSayfaViewModel model = new AsistanSayfaViewModel
-        {
-            OturumEposta = oturum.Basarili && oturum.Veri != null ? oturum.Veri.Eposta : string.Empty,
-            EvcilHayvanSecenekleri = hayvanYaniti.Basarili && hayvanYaniti.Veri != null
-                ? hayvanYaniti.Veri.Ogeler
-                : new List<EvcilHayvanDto>(),
-            KlinikSecenekleri = klinikYaniti.Basarili && klinikYaniti.Veri != null
-                ? klinikYaniti.Veri.Ogeler
-                : new List<KlinikDto>(),
-            HizmetSecenekleri = hizmetYaniti.Basarili && hizmetYaniti.Veri != null
-                ? hizmetYaniti.Veri.Ogeler
-                : new List<HizmetDto>(),
-            HekimSecenekleri = hekimYaniti.Basarili && hekimYaniti.Veri != null
-                ? hekimYaniti.Veri.Ogeler
-                : new List<VeterinerHekimDto>()
-        };
+        model.EvcilHayvanSecenekleri = hayvanYaniti.Basarili && hayvanYaniti.Veri != null
+            ? hayvanYaniti.Veri.Ogeler
+            : new List<EvcilHayvanDto>();
+        model.KlinikSecenekleri = klinikYaniti.Basarili && klinikYaniti.Veri != null
+            ? klinikYaniti.Veri.Ogeler
+            : new List<KlinikDto>();
+        model.HizmetSecenekleri = hizmetYaniti.Basarili && hizmetYaniti.Veri != null
+            ? hizmetYaniti.Veri.Ogeler
+            : new List<HizmetDto>();
+        model.HekimSecenekleri = hekimYaniti.Basarili && hekimYaniti.Veri != null
+            ? hekimYaniti.Veri.Ogeler
+            : new List<VeterinerHekimDto>();
 
-        model.RandevuOnayFormu = VarsayilanRandevuFormuOlustur(model);
+        if (yoneticiMi)
+        {
+            McpYanitDto<SayfaliSonucDto<RandevuDto>> randevuYaniti =
+                await _mcpSorguServisi.RandevulariListeleAsync(null, null, null, 1, SecenekSayfaBoyutu, iptalBelirteci);
+            model.YoneticiRandevuSecenekleri = randevuYaniti.Basarili && randevuYaniti.Veri != null
+                ? randevuYaniti.Veri.Ogeler
+                : new List<RandevuDto>();
+            model.RandevuDurumFormu = VarsayilanYoneticiDurumFormuOlustur(model.YoneticiRandevuSecenekleri);
+        }
+        else
+        {
+            model.RandevuOnayFormu = VarsayilanRandevuFormuOlustur(model);
+        }
+
         return model;
     }
 
@@ -282,6 +569,28 @@ public class AsistanServisi : IAsistanServisi
         if (model.KlinikSecenekleri.Count == 1)
         {
             form.KlinikId = model.KlinikSecenekleri[0].Id;
+        }
+
+        return form;
+    }
+
+    private static AsistanRandevuDurumOnayViewModel VarsayilanYoneticiDurumFormuOlustur(
+        List<RandevuDto> randevular)
+    {
+        AsistanRandevuDurumOnayViewModel form = new AsistanRandevuDurumOnayViewModel
+        {
+            YeniDurum = RandevuServisi.DurumOnaylandi
+        };
+
+        RandevuDto? ilkBekleyen = randevular.FirstOrDefault(r =>
+            string.Equals(r.Durum, RandevuServisi.DurumBekliyor, StringComparison.OrdinalIgnoreCase));
+        if (ilkBekleyen != null)
+        {
+            form.RandevuId = ilkBekleyen.Id;
+        }
+        else if (randevular.Count == 1)
+        {
+            form.RandevuId = randevular[0].Id;
         }
 
         return form;
@@ -337,7 +646,7 @@ public class AsistanServisi : IAsistanServisi
             Basarili = true,
             NiyetKodu = "ozet",
             Baslik = "Üye Hesap Özeti",
-            OzetMesaj = "Kendi evcil hayvan, aşı takvimi ve randevu kayıtlarınızın güncel özeti aşağıdadır.",
+            OzetMesaj = "Kendi evcil hayvan, aşı takvimi ve randevu kayıtlarınızın güncel özeti bu ekranda listelenmiştir.",
             BilgiMaddeleri = maddeler,
             EvcilHayvanlar = hayvanlar.Take(5).ToList(),
             Randevular = randevular
@@ -352,9 +661,55 @@ public class AsistanServisi : IAsistanServisi
         };
     }
 
+    private async Task<AsistanYanitViewModel> YoneticiRaporOzetiYanitiOlusturAsync(
+        string? soru,
+        CancellationToken iptalBelirteci)
+    {
+        (string? baslangicTarihi, string? bitisTarihi) = MetindenTarihAraligiCikar(soru);
+        McpYanitDto<RaporOzetiDto> raporYaniti = await _mcpSorguServisi.RaporOzetiGetirAsync(
+            baslangicTarihi,
+            bitisTarihi,
+            iptalBelirteci);
+
+        if (!raporYaniti.Basarili || raporYaniti.Veri == null)
+        {
+            return HataYanitiOlustur("rapor_ozeti", "Sistem Rapor Özeti Alınamadı", raporYaniti.Mesaj, raporYaniti.HataKodu);
+        }
+
+        RaporOzetiDto rapor = raporYaniti.Veri;
+        int toplamRandevu = rapor.RandevuDurumDagilimlari.Sum(d => d.RandevuSayisi);
+        int bekleyenRandevu = rapor.KlinikYogunluklari.Sum(k => k.BekleyenRandevu);
+        decimal tahminiGelir = rapor.HizmetDagilimlari.Sum(h => h.TahminiToplamGelir);
+        int gecikmisAsi = rapor.AsiDurumlari.Count(a => a.KalanGun < 0);
+        int yaklasanAsi = rapor.AsiDurumlari.Count(a => a.KalanGun >= 0);
+
+        List<string> maddeler = new List<string>
+        {
+            $"Toplam randevu: {toplamRandevu} (Bekleyen: {bekleyenRandevu})",
+            $"Klinik sayısı (raporda): {rapor.KlinikYogunluklari.Count}, Hekim sayısı: {rapor.HekimPerformanslari.Count}",
+            $"Tahmini toplam hizmet geliri: {tahminiGelir.ToString("0.00", CultureInfo.InvariantCulture)} TL",
+            $"Aşı takip uyarısı: {rapor.AsiDurumlari.Count} (Yaklaşan: {yaklasanAsi}, Gecikmiş: {gecikmisAsi})"
+        };
+
+        string tarihAciklamasi = !string.IsNullOrWhiteSpace(baslangicTarihi) || !string.IsNullOrWhiteSpace(bitisTarihi)
+            ? $" ({baslangicTarihi ?? "..."} - {bitisTarihi ?? "..."})"
+            : string.Empty;
+
+        return new AsistanYanitViewModel
+        {
+            Basarili = true,
+            NiyetKodu = "rapor_ozeti",
+            Baslik = $"Sistem ve Rapor Özeti{tarihAciklamasi}",
+            OzetMesaj = "Mevcut rapor servisi verileriyle klinik yoğunluğu, hekim performansı, randevu durum dağılımı, hizmet geliri ve aşı takibi özeti hazırlanmıştır.",
+            BilgiMaddeleri = maddeler,
+            RaporOzeti = rapor
+        };
+    }
+
     private async Task<AsistanYanitViewModel> HayvanlarYanitiOlusturAsync(
         string? soru,
         List<EvcilHayvanDto> mevcutHayvanlar,
+        bool yoneticiMi,
         CancellationToken iptalBelirteci)
     {
         EvcilHayvanDto? eslesenHayvan = MetindenEvcilHayvanBul(soru, mevcutHayvanlar);
@@ -372,7 +727,7 @@ public class AsistanServisi : IAsistanServisi
                 Basarili = true,
                 NiyetKodu = "hayvanlar",
                 Baslik = $"{detayYaniti.Veri.Ad} Profil Özeti",
-                OzetMesaj = "Sorgunuzda geçen evcil hayvanınızın kayıtlı profil bilgileri getirildi.",
+                OzetMesaj = "Sorgunuzda geçen evcil hayvanın kayıtlı profil bilgileri getirildi.",
                 EvcilHayvanlar = new List<EvcilHayvanDto> { detayYaniti.Veri }
             };
         }
@@ -385,15 +740,16 @@ public class AsistanServisi : IAsistanServisi
             return HataYanitiOlustur("hayvanlar", "Evcil Hayvanlar Listelenemedi", yanit.Mesaj, yanit.HataKodu);
         }
 
+        string baslik = yoneticiMi ? "Sistemdeki Evcil Hayvanlar" : "Evcil Hayvanlarım";
         string ozetMesaj = yanit.Veri.Ogeler.Count == 0
-            ? "Henüz kayıtlı bir evcil hayvanınız bulunmuyor."
-            : $"Toplam {yanit.Veri.ToplamKayit} kayıtlı evcil hayvanınız listelendi.";
+            ? (yoneticiMi ? "Sistemde kayıtlı evcil hayvan bulunmuyor." : "Henüz kayıtlı bir evcil hayvanınız bulunmuyor.")
+            : $"Toplam {yanit.Veri.ToplamKayit} kayıtlı evcil hayvan listelendi.";
 
         return new AsistanYanitViewModel
         {
             Basarili = true,
             NiyetKodu = "hayvanlar",
-            Baslik = "Evcil Hayvanlarım",
+            Baslik = baslik,
             OzetMesaj = ozetMesaj,
             EvcilHayvanlar = yanit.Veri.Ogeler
         };
@@ -402,6 +758,7 @@ public class AsistanServisi : IAsistanServisi
     private async Task<AsistanYanitViewModel> AsilarYanitiOlusturAsync(
         string? soru,
         List<EvcilHayvanDto> mevcutHayvanlar,
+        bool yoneticiMi,
         CancellationToken iptalBelirteci)
     {
         EvcilHayvanDto? eslesenHayvan = MetindenEvcilHayvanBul(soru, mevcutHayvanlar);
@@ -439,7 +796,7 @@ public class AsistanServisi : IAsistanServisi
 
         string baslik = eslesenHayvan != null
             ? $"{eslesenHayvan.Ad} — Aşı Takvimi"
-            : "Aşı Takvimim";
+            : (yoneticiMi ? "Sistem Geneli Aşı Kayıtları" : "Aşı Takvimim");
 
         string ozetMesaj = kayitlar.Count == 0
             ? "Aradığınız kritere uygun aşı kaydı bulunamadı."
@@ -457,30 +814,35 @@ public class AsistanServisi : IAsistanServisi
 
     private async Task<AsistanYanitViewModel> RandevularYanitiOlusturAsync(
         string? soru,
+        string? zorunluDurum,
+        bool yoneticiMi,
         CancellationToken iptalBelirteci)
     {
         string normalizeSoru = TurkceNormalizeEt(soru);
-        string? durumFiltresi = null;
+        string? durumFiltresi = zorunluDurum;
 
-        if (normalizeSoru.Contains("bekle", StringComparison.Ordinal))
+        if (string.IsNullOrWhiteSpace(durumFiltresi))
         {
-            durumFiltresi = RandevuServisi.DurumBekliyor;
-        }
-        else if (normalizeSoru.Contains("onay", StringComparison.Ordinal))
-        {
-            durumFiltresi = RandevuServisi.DurumOnaylandi;
-        }
-        else if (normalizeSoru.Contains("tamamla", StringComparison.Ordinal))
-        {
-            durumFiltresi = RandevuServisi.DurumTamamlandi;
-        }
-        else if (normalizeSoru.Contains("red", StringComparison.Ordinal))
-        {
-            durumFiltresi = RandevuServisi.DurumReddedildi;
-        }
-        else if (normalizeSoru.Contains("iptal", StringComparison.Ordinal))
-        {
-            durumFiltresi = RandevuServisi.DurumIptalEdildi;
+            if (normalizeSoru.Contains("bekle", StringComparison.Ordinal))
+            {
+                durumFiltresi = RandevuServisi.DurumBekliyor;
+            }
+            else if (normalizeSoru.Contains("onay", StringComparison.Ordinal))
+            {
+                durumFiltresi = RandevuServisi.DurumOnaylandi;
+            }
+            else if (normalizeSoru.Contains("tamamla", StringComparison.Ordinal))
+            {
+                durumFiltresi = RandevuServisi.DurumTamamlandi;
+            }
+            else if (normalizeSoru.Contains("red", StringComparison.Ordinal))
+            {
+                durumFiltresi = RandevuServisi.DurumReddedildi;
+            }
+            else if (normalizeSoru.Contains("iptal", StringComparison.Ordinal))
+            {
+                durumFiltresi = RandevuServisi.DurumIptalEdildi;
+            }
         }
 
         string? baslangicTarihi = null;
@@ -504,18 +866,23 @@ public class AsistanServisi : IAsistanServisi
             return HataYanitiOlustur("randevular", "Randevular Listelenemedi", yanit.Mesaj, yanit.HataKodu);
         }
 
+        string temelBaslik = yoneticiMi ? "Sistem Randevuları" : "Randevularım";
         string baslik = string.IsNullOrWhiteSpace(durumFiltresi)
-            ? "Randevularım"
-            : $"Randevularım ({durumFiltresi})";
+            ? temelBaslik
+            : $"{temelBaslik} ({durumFiltresi})";
 
         string ozetMesaj = yanit.Veri.Ogeler.Count == 0
-            ? "Seçilen kritere uygun randevu kaydınız bulunamadı."
-            : $"Toplam {yanit.Veri.ToplamKayit} randevu kaydınız listelendi.";
+            ? "Seçilen kritere uygun randevu kaydı bulunamadı."
+            : $"Toplam {yanit.Veri.ToplamKayit} randevu kaydı listelendi.";
+
+        string niyetKodu = string.Equals(zorunluDurum, RandevuServisi.DurumBekliyor, StringComparison.OrdinalIgnoreCase)
+            ? "bekleyen_randevular"
+            : "randevular";
 
         return new AsistanYanitViewModel
         {
             Basarili = true,
-            NiyetKodu = "randevular",
+            NiyetKodu = niyetKodu,
             Baslik = baslik,
             OzetMesaj = ozetMesaj,
             Randevular = yanit.Veri.Ogeler
@@ -602,7 +969,6 @@ public class AsistanServisi : IAsistanServisi
         CancellationToken iptalBelirteci)
     {
         KlinikDto? eslesenKlinik = MetindenKlinikBul(soru, mevcutKlinikler);
-
         McpYanitDto<SayfaliSonucDto<KlinikDto>> klinikYaniti =
             await _mcpSorguServisi.KlinikleriListeleAsync(1, SecenekSayfaBoyutu, null, iptalBelirteci);
         McpYanitDto<SayfaliSonucDto<VeterinerHekimDto>> hekimYaniti =
@@ -632,7 +998,7 @@ public class AsistanServisi : IAsistanServisi
             Basarili = true,
             NiyetKodu = "calisma_saatleri",
             Baslik = "Klinik ve Hekim Uygun Çalışma Aralıkları",
-            OzetMesaj = "Hekim çalışma saatlerini ve hizmet sürelerini aşağıdan inceleyip sağdaki randevu hazırlama alanından tarih/saat seçebilirsiniz. Çakışma ve uygunluk kontrolü onay sırasında sunucu iş kurallarıyla otomatik yapılır.",
+            OzetMesaj = "Hekim çalışma saatlerini ve hizmet sürelerini inceleyip \"Asistan ile Randevu Hazırla\" formundan tarih ve saat seçebilirsiniz. Çakışma ve uygunluk kontrolü onay sırasında sunucu iş kurallarıyla otomatik yapılır.",
             BilgiMaddeleri = new List<string>
             {
                 "Randevu saati, seçilen kliniğin ve veteriner hekimin çalışma saatleri aralığında olmalıdır.",
@@ -681,7 +1047,49 @@ public class AsistanServisi : IAsistanServisi
             Basarili = true,
             NiyetKodu = "randevu_hazirla",
             Baslik = "Randevu Hazırlama",
-            OzetMesaj = "Randevu oluşturmadan önce aşağıdaki formda eksik alanları tamamlayıp \"Randevu Özetini Hazırla\" butonuna tıklayın.",
+            OzetMesaj = "Randevu oluşturmak için \"Asistan ile Randevu Hazırla\" formundaki eksik alanları tamamlayıp \"Randevu Özetini Hazırla\" butonuna tıklayın.",
+            BilgiMaddeleri = new List<string> { eksikVeyaHata }
+        };
+    }
+
+    private async Task<AsistanYanitViewModel> YoneticiDurumTaslakYanitiOlusturAsync(
+        AsistanRandevuDurumOnayViewModel taslak,
+        List<RandevuDto> mevcutRandevular,
+        CancellationToken iptalBelirteci)
+    {
+        if (mevcutRandevular.Count == 0)
+        {
+            return new AsistanYanitViewModel
+            {
+                Basarili = false,
+                NiyetKodu = "randevu_yonet",
+                Baslik = "Güncellenecek Randevu Bulunamadı",
+                OzetMesaj = "Sistemde durum veya muayene notu güncellenebilecek randevu kaydı bulunmuyor.",
+                HataKodu = McpHataKodu.KayitBulunamadi
+            };
+        }
+
+        string? eksikVeyaHata = await RandevuDurumFormunuDogrulaVeZenginlestirAsync(taslak, iptalBelirteci);
+        if (string.IsNullOrWhiteSpace(eksikVeyaHata))
+        {
+            taslak.OnayHazirMi = true;
+            return new AsistanYanitViewModel
+            {
+                Basarili = true,
+                NiyetKodu = "randevu_durum_onizleme",
+                Baslik = "Durum Güncelleme Taslağı Onayınıza Hazır",
+                OzetMesaj = "İsteğinizdeki randevu ve durum bilgileri eşleştirildi. Özet kartını kontrol edip \"Onayla ve Güncelle\" butonuna tıkladığınızda işlem kaydedilecektir.",
+                OnayBekleyenDurumGuncelleme = taslak
+            };
+        }
+
+        taslak.OnayHazirMi = false;
+        return new AsistanYanitViewModel
+        {
+            Basarili = true,
+            NiyetKodu = "randevu_yonet",
+            Baslik = "Randevu Durum ve Muayene Notu Güncelleme",
+            OzetMesaj = "Randevu durumunu veya muayene notunu güncellemek için \"Randevu Durum ve Not Güncelle\" formunda seçiminizi yapıp \"Güncelleme Özetini Hazırla\" butonuna tıklayın.",
             BilgiMaddeleri = new List<string> { eksikVeyaHata }
         };
     }
@@ -787,6 +1195,57 @@ public class AsistanServisi : IAsistanServisi
         return null;
     }
 
+    private async Task<string?> RandevuDurumFormunuDogrulaVeZenginlestirAsync(
+        AsistanRandevuDurumOnayViewModel form,
+        CancellationToken iptalBelirteci)
+    {
+        if (form.RandevuId <= 0)
+        {
+            return "Lütfen güncellemek istediğiniz randevuyu seçiniz.";
+        }
+
+        if (!RandevuDurumuNormalizeEt(form.YeniDurum, out string? normalizeDurum) || normalizeDurum == null)
+        {
+            return $"Lütfen geçerli bir randevu durumu seçiniz ({string.Join(", ", GecerliRandevuDurumlari)}).";
+        }
+
+        form.YeniDurum = normalizeDurum;
+
+        if (!string.IsNullOrWhiteSpace(form.MuayeneNotu))
+        {
+            string temizNot = form.MuayeneNotu.Trim();
+            if (temizNot.Length > MaksimumMuayeneNotuUzunlugu)
+            {
+                return $"Muayene notu en fazla {MaksimumMuayeneNotuUzunlugu} karakter olabilir.";
+            }
+
+            form.MuayeneNotu = temizNot;
+        }
+        else
+        {
+            form.MuayeneNotu = null;
+        }
+
+        McpYanitDto<RandevuDto> randevuYaniti =
+            await _mcpSorguServisi.RandevuGetirAsync(form.RandevuId, iptalBelirteci);
+        if (!randevuYaniti.Basarili || randevuYaniti.Veri == null)
+        {
+            return randevuYaniti.Mesaj;
+        }
+
+        RandevuDto mevcut = randevuYaniti.Veri;
+        form.MevcutDurum = mevcut.Durum;
+        form.BaslangicZamani = mevcut.BaslangicZamani;
+        form.BitisZamani = mevcut.BitisZamani;
+        form.EvcilHayvanAdi = mevcut.EvcilHayvanAdi;
+        form.KlinikAdi = mevcut.KlinikAdi;
+        form.HizmetAdi = mevcut.HizmetAdi;
+        form.VeterinerHekimAdi = mevcut.VeterinerHekimAdi;
+        form.MevcutMuayeneNotu = mevcut.MuayeneNotu;
+
+        return null;
+    }
+
     private static AsistanRandevuOnayViewModel DogalDildenRandevuTaslagiCikar(
         string? soru,
         AsistanSayfaViewModel model)
@@ -844,7 +1303,42 @@ public class AsistanServisi : IAsistanServisi
         return taslak;
     }
 
-    private static string NiyetBelirle(string? soru, string? hizliKomut)
+    private static AsistanRandevuDurumOnayViewModel DogalDildenDurumTaslagiCikar(
+        string? soru,
+        List<RandevuDto> randevular)
+    {
+        AsistanRandevuDurumOnayViewModel taslak = VarsayilanYoneticiDurumFormuOlustur(randevular);
+        if (string.IsNullOrWhiteSpace(soru))
+        {
+            return taslak;
+        }
+
+        int? randevuId = MetindenRandevuIdCikar(soru);
+        if (randevuId.HasValue && randevuId.Value > 0)
+        {
+            taslak.RandevuId = randevuId.Value;
+        }
+
+        string? durum = MetindenHedefDurumCikar(soru);
+        if (!string.IsNullOrWhiteSpace(durum))
+        {
+            taslak.YeniDurum = durum;
+        }
+
+        int notIndeksi = soru.IndexOf("not:", StringComparison.OrdinalIgnoreCase);
+        if (notIndeksi >= 0 && notIndeksi + 4 < soru.Length)
+        {
+            string adayNot = soru.Substring(notIndeksi + 4).Trim();
+            if (!string.IsNullOrWhiteSpace(adayNot))
+            {
+                taslak.MuayeneNotu = adayNot;
+            }
+        }
+
+        return taslak;
+    }
+
+    private static string UyeNiyetBelirle(string? soru, string? hizliKomut)
     {
         if (!string.IsNullOrWhiteSpace(hizliKomut))
         {
@@ -909,7 +1403,73 @@ public class AsistanServisi : IAsistanServisi
         return "yardim";
     }
 
-    private static AsistanYanitViewModel YardimYanitiOlustur(string? soru)
+    private static string YoneticiNiyetBelirle(string? soru, string? hizliKomut)
+    {
+        if (!string.IsNullOrWhiteSpace(hizliKomut))
+        {
+            string temizKomut = hizliKomut.Trim().ToLowerInvariant();
+            if (temizKomut is "rapor_ozeti" or "randevular" or "bekleyen_randevular" or "asilar" or "hayvanlar" or "klinikler" or "hizmetler" or "hekimler" or "randevu_yonet")
+            {
+                return temizKomut;
+            }
+        }
+
+        string metin = TurkceNormalizeEt(soru);
+        if (string.IsNullOrWhiteSpace(metin))
+        {
+            return "rapor_ozeti";
+        }
+
+        if (IceriyorMu(metin, "durum guncelle", "onayla", "reddet", "tamamla", "iptal et", "muayene not", "not ekle", "not guncelle") ||
+            (MetindenRandevuIdCikar(soru ?? string.Empty).HasValue && MetindenHedefDurumCikar(soru ?? string.Empty) != null))
+        {
+            return "randevu_yonet";
+        }
+
+        if (IceriyorMu(metin, "bekleyen randevu", "bekleyenler", "onay bekleyen"))
+        {
+            return "bekleyen_randevular";
+        }
+
+        if (IceriyorMu(metin, "rapor", "ozet", "yogunluk", "performans", "gelir", "dagilim", "istatistik", "sistem", "merhaba", "selam"))
+        {
+            return "rapor_ozeti";
+        }
+
+        if (IceriyorMu(metin, "asi", "doz", "takvim", "kuduz", "karma"))
+        {
+            return "asilar";
+        }
+
+        if (IceriyorMu(metin, "randevu", "muayene"))
+        {
+            return "randevular";
+        }
+
+        if (IceriyorMu(metin, "evcil", "hayvan", "kedi", "kopek", "kus", "hasta", "pet"))
+        {
+            return "hayvanlar";
+        }
+
+        if (IceriyorMu(metin, "hekim", "veteriner", "doktor", "uzman"))
+        {
+            return "hekimler";
+        }
+
+        if (IceriyorMu(metin, "hizmet", "ucret", "fiyat", "tarife"))
+        {
+            return "hizmetler";
+        }
+
+        if (IceriyorMu(metin, "klinik", "sube", "adres", "telefon"))
+        {
+            return "klinikler";
+        }
+
+        return "yardim";
+    }
+
+    private static AsistanYanitViewModel UyeYardimYanitiOlustur(string? soru)
     {
         return new AsistanYanitViewModel
         {
@@ -917,8 +1477,8 @@ public class AsistanServisi : IAsistanServisi
             NiyetKodu = "yardim",
             Baslik = "Size Nasıl Yardımcı Olabilirim?",
             OzetMesaj = string.IsNullOrWhiteSpace(soru)
-                ? "Aşağıdaki örnek komutlardan birini yazabilir veya hızlı komut butonlarını kullanabilirsiniz."
-                : $"\"{soru}\" ifadesi belirli bir işlemle eşleştirilemedi. Aşağıdaki örneklerden birini deneyebilirsiniz.",
+                ? "Örnek komutlardan birini yazabilir veya hızlı komut butonlarını kullanabilirsiniz."
+                : $"\"{soru}\" ifadesi belirli bir işlemle eşleştirilemedi. Önerilen örneklerden birini deneyebilirsiniz.",
             BilgiMaddeleri = new List<string>
             {
                 "\"Evcil hayvanlarımı listele\"",
@@ -926,6 +1486,27 @@ public class AsistanServisi : IAsistanServisi
                 "\"Bekleyen randevularımı getir\"",
                 "\"Klinik ve hekim çalışma saatleri neler?\"",
                 "\"Yarın saat 14:00 için yeni randevu al\""
+            }
+        };
+    }
+
+    private static AsistanYanitViewModel YoneticiYardimYanitiOlustur(string? soru)
+    {
+        return new AsistanYanitViewModel
+        {
+            Basarili = true,
+            NiyetKodu = "yardim",
+            Baslik = "Yönetici Asistanı Komut Rehberi",
+            OzetMesaj = string.IsNullOrWhiteSpace(soru)
+                ? "Örnek yönetici komutlarından birini yazabilir veya hızlı komut butonlarını kullanabilirsiniz."
+                : $"\"{soru}\" ifadesi belirli bir yönetici işlemiyle eşleştirilemedi. Önerilen örneklerden birini deneyebilirsiniz.",
+            BilgiMaddeleri = new List<string>
+            {
+                "\"Sistem rapor özetini göster\" veya \"2026-12-01 2026-12-31 rapor özeti\"",
+                "\"Bekleyen randevuları listele\" veya \"Tüm randevular\"",
+                "\"Gecikmiş aşı kayıtlarını getir\" veya \"Yaklaşan aşılar\"",
+                "\"Klinikler\", \"Hizmetler\", \"Veteriner hekimler\" veya \"Evcil hayvanlar\"",
+                "\"#1 randevuyu onayla\" veya \"#1 tamamlandı not: Genel kontrol yapıldı\""
             }
         };
     }
@@ -944,6 +1525,175 @@ public class AsistanServisi : IAsistanServisi
             OzetMesaj = string.IsNullOrWhiteSpace(mesaj) ? "İşlem sırasında bir hata oluştu." : mesaj,
             HataKodu = hataKodu
         };
+    }
+
+    private static bool RandevuDurumuNormalizeEt(string? durum, out string? normalizeDurum)
+    {
+        if (string.IsNullOrWhiteSpace(durum))
+        {
+            normalizeDurum = null;
+            return false;
+        }
+
+        string aday = durum.Trim();
+        foreach (string gecerliDurum in GecerliRandevuDurumlari)
+        {
+            if (string.Equals(aday, gecerliDurum, StringComparison.OrdinalIgnoreCase))
+            {
+                normalizeDurum = gecerliDurum;
+                return true;
+            }
+        }
+
+        normalizeDurum = null;
+        return false;
+    }
+
+    private static int? MetindenRandevuIdCikar(string soru)
+    {
+        if (string.IsNullOrWhiteSpace(soru))
+        {
+            return null;
+        }
+
+        string temizMetin = SaatDeseni.Replace(
+            TrTarihDeseni.Replace(IsoTarihDeseni.Replace(soru, " "), " "),
+            " ");
+
+        Match eslesme = RandevuNoDeseni.Match(temizMetin);
+        if (!eslesme.Success)
+        {
+            return null;
+        }
+
+        for (int i = 1; i < eslesme.Groups.Count; i++)
+        {
+            if (eslesme.Groups[i].Success &&
+                int.TryParse(eslesme.Groups[i].Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int id) &&
+                id > 0)
+            {
+                return id;
+            }
+        }
+
+        return null;
+    }
+
+    private static string? MetindenHedefDurumCikar(string soru)
+    {
+        string metin = TurkceNormalizeEt(soru);
+        if (string.IsNullOrWhiteSpace(metin))
+        {
+            return null;
+        }
+
+        if (IceriyorMu(metin, "onayla", "onaylandi"))
+        {
+            return RandevuServisi.DurumOnaylandi;
+        }
+
+        if (IceriyorMu(metin, "tamamla", "tamamlandi"))
+        {
+            return RandevuServisi.DurumTamamlandi;
+        }
+
+        if (IceriyorMu(metin, "reddet", "reddedildi"))
+        {
+            return RandevuServisi.DurumReddedildi;
+        }
+
+        if (IceriyorMu(metin, "iptal"))
+        {
+            return RandevuServisi.DurumIptalEdildi;
+        }
+
+        if (IceriyorMu(metin, "bekliyor"))
+        {
+            return RandevuServisi.DurumBekliyor;
+        }
+
+        return null;
+    }
+
+    private static (string? BaslangicTarihi, string? BitisTarihi) MetindenTarihAraligiCikar(string? soru)
+    {
+        if (string.IsNullOrWhiteSpace(soru))
+        {
+            return (null, null);
+        }
+
+        List<DateOnly> bulunanTarihler = new List<DateOnly>();
+
+        foreach (Match eslesme in IsoTarihDeseni.Matches(soru))
+        {
+            if (DateOnly.TryParseExact(
+                eslesme.Value,
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out DateOnly isoTarih))
+            {
+                bulunanTarihler.Add(isoTarih);
+            }
+        }
+
+        foreach (Match eslesme in TrTarihDeseni.Matches(soru))
+        {
+            if (int.TryParse(eslesme.Groups[1].Value, out int gun) &&
+                int.TryParse(eslesme.Groups[2].Value, out int ay) &&
+                int.TryParse(eslesme.Groups[3].Value, out int yil))
+            {
+                try
+                {
+                    bulunanTarihler.Add(new DateOnly(yil, ay, gun));
+                }
+                catch (ArgumentOutOfRangeException)
+                {
+                    // Gecersiz takvim tarihini atla.
+                }
+            }
+        }
+
+        if (bulunanTarihler.Count >= 2)
+        {
+            bulunanTarihler.Sort();
+            return (
+                bulunanTarihler[0].ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                bulunanTarihler[bulunanTarihler.Count - 1].ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        }
+
+        if (bulunanTarihler.Count == 1)
+        {
+            string tekTarih = bulunanTarihler[0].ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return (tekTarih, tekTarih);
+        }
+
+        string normalize = TurkceNormalizeEt(soru);
+        DateOnly bugun = DateOnly.FromDateTime(DateTime.Today);
+
+        if (normalize.Contains("bugun", StringComparison.Ordinal))
+        {
+            string bugunStr = bugun.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return (bugunStr, bugunStr);
+        }
+
+        if (normalize.Contains("bu ay", StringComparison.Ordinal))
+        {
+            DateOnly ayBasi = new DateOnly(bugun.Year, bugun.Month, 1);
+            DateOnly aySonu = ayBasi.AddMonths(1).AddDays(-1);
+            return (
+                ayBasi.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                aySonu.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        }
+
+        if (normalize.Contains("son 30 gun", StringComparison.Ordinal))
+        {
+            return (
+                bugun.AddDays(-30).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                bugun.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        }
+
+        return (null, null);
     }
 
     private static EvcilHayvanDto? MetindenEvcilHayvanBul(string? soru, List<EvcilHayvanDto> hayvanlar)
@@ -1065,7 +1815,6 @@ public class AsistanServisi : IAsistanServisi
     {
         // "15.12.2026" gibi tarih icindeki gun.ay kisminin saat olarak algilanmasini engelle.
         string tarihsizMetin = TrTarihDeseni.Replace(IsoTarihDeseni.Replace(soru, " "), " ");
-
         Match saatEslesme = SaatDeseni.Match(tarihsizMetin);
         if (saatEslesme.Success &&
             int.TryParse(saatEslesme.Groups[1].Value, out int saat) &&

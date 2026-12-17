@@ -16,20 +16,20 @@ Sistem, evcil hayvan sahiplerinin (`Uye`), veteriner hekimlerin (`Veteriner`) ve
 - Harici yapay zeka API anahtarı gerektirmeden tarayıcı içinden çalışan yerel Türkçe Asistan (`/Asistan`) sağlama
 
 ### Kullanılan Teknolojiler
-Doğrudan `VeterinerRandevuSistemi.csproj`, `Program.cs` ve ön yüz dosyalarında kullanılan bileşenler:
+Doğrudan `VeterinerRandevuSistemi/VeterinerRandevuSistemi.csproj`, `VeterinerRandevuSistemi/Program.cs` ve ön yüz dosyalarında kullanılan bileşenler:
 - **Çatı:** .NET 10 (`net10.0`), ASP.NET Core MVC (Razor Views)
 - **Veri Erişimi ve ORM:** Entity Framework Core Code First + SQLite (`Microsoft.EntityFrameworkCore.Sqlite` `10.*`, `Microsoft.EntityFrameworkCore.Design` `10.*`)
 - **Kimlik ve Yetkilendirme:** ASP.NET Core Identity (`Microsoft.AspNetCore.Identity.EntityFrameworkCore` `10.*`) ve Cookie tabanlı oturum yönetimi
-- **REST API:** `[ApiController]` tabanlı JSON uçları (`Controllers/Api/`), standart `ApiYanitDto<T>` ve `SayfaliSonucDto<T>` sözleşmeleri
+- **REST API:** `[ApiController]` tabanlı JSON uçları (`VeterinerRandevuSistemi/Controllers/Api/`), standart `ApiYanitDto<T>` ve `SayfaliSonucDto<T>` sözleşmeleri
 - **MCP Sunucusu:** `ModelContextProtocol.AspNetCore` (`2.4.1`), `/mcp` uç noktasında Streamable HTTP taşıma katmanı (`VeterinerRandevuSistemi.Mcp` `v1.0.0`)
-- **Yerel Asistan:** Dış LLM API çağrısı olmadan yalnızca `IMcpSorguServisi` ve `IMcpIslemServisi` üzerinde çalışan Türkçe niyet/komut yönlendirici (`Servisler/AsistanServisi.cs`)
-- **Ön Yüz:** Bootstrap 5, özelleştirilmiş tema CSS katmanı (`wwwroot/css/site.css`, `Views/Shared/_Layout.cshtml.css`) ve Vanilla JavaScript (`wwwroot/js/site.js`)
+- **Yerel Asistan:** Dış LLM API çağrısı olmadan yalnızca `IMcpSorguServisi` ve `IMcpIslemServisi` üzerinde çalışan Türkçe niyet/komut yönlendirici (`VeterinerRandevuSistemi/Servisler/AsistanServisi.cs`)
+- **Ön Yüz:** Bootstrap 5, özelleştirilmiş tema CSS katmanı (`VeterinerRandevuSistemi/wwwroot/css/site.css`, `VeterinerRandevuSistemi/Views/Shared/_Layout.cshtml.css`) ve Vanilla JavaScript (`VeterinerRandevuSistemi/wwwroot/js/site.js`)
 
 ---
 
 ## 2. Roller, Yetki Politikaları ve Güvenlik Önlemleri
 
-### Sistem Rolleri (`Data/VeriBaslatici.cs`)
+### Sistem Rolleri (`VeterinerRandevuSistemi/Data/VeriBaslatici.cs`)
 Uygulama başlangıcında `VeriBaslatici.BaslatAsync` tarafından aşağıdaki 3 Identity rolü oluşturulur:
 - **`VeriBaslatici.RolAdmin` (`"Admin"`):** Klinik, hizmet, veteriner hekim, tüm aşı kayıtları, tüm randevular, raporlar ve Yönetici Asistanı üzerinde tam yetkiye sahiptir.
 - **`VeriBaslatici.RolVeteriner` (`"Veteriner"`):** Yalnızca kendisine atanan randevuları (`KullaniciId` eşleşmesiyle) görüntüler, durum/muayene notu günceller, değişiklik taleplerini onaylar/reddeder, aşı kayıtlarını API/MCP üzerinden yönetir ve kendi hekim performans/durum raporlarını görür. `/Asistan` modülüne erişemez.
@@ -49,49 +49,53 @@ Uygulama başlangıcında `VeriBaslatici.BaslatAsync` tarafından aşağıdaki 3
 | `AsistanController` | Sınıf: `RolUye, RolAdmin` | Ortak: `Index`, `Sorgula` · `RolUye`: `RandevuOnizle`, `RandevuOnayla` · `RolAdmin`: `RandevuDurumOnizle`, `RandevuDurumOnayla` |
 
 ### Yetki Politikaları ve Güvenlik Önlemleri
-- **MCP Yetki Politikası (`Program.cs`):** `McpYetkiPolitikasi`, kimliği doğrulanmış kullanıcı ve `Admin`, `Veteriner`, `Uye` rollerinden en az birini zorunlu kılar (`app.MapMcp("/mcp").RequireAuthorization("McpYetkiPolitikasi")`).
+- **MCP Yetki Politikası (`VeterinerRandevuSistemi/Program.cs`):** `McpYetkiPolitikasi`, kimliği doğrulanmış kullanıcı ve `Admin`, `Veteriner`, `Uye` rollerinden en az birini zorunlu kılar (`app.MapMcp("/mcp").RequireAuthorization("McpYetkiPolitikasi")`).
 - **Çerez Olayları (`ConfigureApplicationCookie`):** `/api` ve `/mcp` isteklerinde kimlik doğrulama veya yetki başarısız olduğunda HTML giriş sayfasına yönlendirme yerine standart `401 Unauthorized` ve `403 Forbidden` JSON yanıtı döndürülür; MVC rotalarında `/Hesap/Giris` ve `/Hesap/YetkisizErisim` kullanılır.
 - **CSRF / Anti-Forgery Koruması:** Tüm durum değiştiren MVC `POST` aksiyonlarında `[ValidateAntiForgeryToken]` zorunludur.
 - **IDOR ve Sahiplik Koruması:** İstemciden kullanıcı kimliği kabul edilmez; kimlik bilgisi yalnızca sunucu oturumundan (`ClaimsPrincipal` / `IMcpKimlikBaglami`) alınır. Evcil hayvan, aşı kaydı ve randevu işlemlerinde sahiplik veya atanmış hekim eşleşmesi doğrulanır (`KayitErisimSonucu<T>`, `McpHataKodu.IdorIhlali`).
 - **Tıbbi Kayıt Koruması:** `Uye` rolündeki kullanıcılar `Tamamlandi` durumundaki veya muayene notu girilmiş randevuları güncelleyemez ve silemez; bu kısıt MVC, REST API ve MCP katmanlarının tamamında ortak servis kurallarıyla uygulanır.
-- **Doğrulama ve İstek Güvenliği:** `InvalidModelStateResponseFactory`, REST API model doğrulama hatalarını `400 Bad Request` ve `ApiYanitDto<object>` biçiminde döndürür. Razor görünümlerinde ve `wwwroot/js/site.js` içinde `innerHTML` kullanılmaz.
+- **Doğrulama ve İstek Güvenliği:** `InvalidModelStateResponseFactory`, REST API model doğrulama hatalarını `400 Bad Request` ve `ApiYanitDto<object>` biçiminde döndürür. Razor görünümlerinde ve `VeterinerRandevuSistemi/wwwroot/js/site.js` içinde `innerHTML` kullanılmaz.
 - **Harici LLM API Kullanılmaması:** `/Asistan` modülü tamamen yerel kurallarla çalışır; kullanıcı verileri üçüncü taraf yapay zeka servislerine gönderilmez ve dış API anahtarı gerekmez.
-- **Yapılandırma Gizliliği ve Parola Notu:** Başlangıç yönetici bilgileri kaynak koda yazılmaz; yalnızca `BaslangicYonetici:Eposta` ve `BaslangicYonetici:Sifre` yapılandırma anahtarlarından okunur. `Program.cs` içinde ödev testi amacıyla parola uzunluğu ve karakter zorunluluğu gevşetilmiştir (`RequiredLength = 3`, karakter zorunlulukları `false`); canlı/üretim dağıtımlarında güçlü parola kuralları etkinleştirilmelidir.
+- **Yapılandırma Gizliliği ve Parola Notu:** Başlangıç yönetici bilgileri kaynak koda yazılmaz; yalnızca `BaslangicYonetici:Eposta` ve `BaslangicYonetici:Sifre` yapılandırma anahtarlarından okunur. `VeterinerRandevuSistemi/Program.cs` içinde ödev testi amacıyla parola uzunluğu ve karakter zorunluluğu gevşetilmiştir (`RequiredLength = 3`, karakter zorunlulukları `false`); canlı/üretim dağıtımlarında güçlü parola kuralları etkinleştirilmelidir.
 
 ---
 
 ## 3. Mimari, Katmanlar ve Klasör Yapısı
 
-Uygulamada iş kuralları MVC kontrolcüleri, REST API kontrolcüleri ve MCP araçları arasında çoğaltılmaz; tüm kurallar `Servisler/` katmanındaki ortak `Scoped` servisler üzerinden yürütülür. Kontrolcü ve MCP katmanları `VeritabaniBaglami`'na doğrudan erişmez.
+Uygulamada iş kuralları MVC kontrolcüleri, REST API kontrolcüleri ve MCP araçları arasında çoğaltılmaz; tüm kurallar `VeterinerRandevuSistemi/Servisler/` katmanındaki ortak `Scoped` servisler üzerinden yürütülür. Kontrolcü ve MCP katmanları `VeritabaniBaglami`'na doğrudan erişmez.
 
 ### Klasör Yapısı
 ```text
-VeterinerRandevuSistemi/
-├── Controllers/              # MVC kontrolcüleri (Hesap, Home, Asistan ve CRUD modülleri)
-│   └── Api/                  # REST API kontrolcüleri (TemelApiController + 7 API kontrolcüsü)
-├── Data/                     # VeritabaniBaglami (EF Core IdentityDbContext) ve VeriBaslatici
-├── DTO/                      # API/MCP giriş-çıkış DTO'ları, SayfaliSonucDto, RaporDto, Yanıt zarfları
-├── Mcp/                      # MCP sunucu araç sınıfları (McpOkumaAraclari, McpYazmaAraclari)
-├── Migrations/               # EF Core Code First migrasyonları (3 migrasyon + ModelSnapshot)
-├── Models/                   # 6 temel alan varlığı ve ErrorViewModel
-├── Properties/               # launchSettings.json geliştirme profilleri
-├── Servisler/                # Ortak iş kuralı servisleri, RaporApiServisi, MCP ve Asistan servisleri
-├── ViewModels/               # MVC ekranları ve formlar için ViewModel sınıfları
-├── Views/                    # Razor görünümleri, rol bazlı _Layout.cshtml ve _Layout.cshtml.css
-├── wwwroot/                  # Statik varlıklar (css/site.css, js/site.js, lib/, uploads/)
-├── Program.cs                # DI kayıtları, Identity, Cookie JSON olayları, API ve /mcp yapılandırması
-├── appsettings.json          # Varsayılan SQLite bağlantı dizesi ve günlükleme ayarları
-└── VeterinerRandevuSistemi.csproj
+.
+├── .gitignore
+├── LICENSE
+├── README.md
+└── VeterinerRandevuSistemi/
+    ├── Controllers/              # MVC kontrolcüleri (Hesap, Home, Asistan ve CRUD modülleri)
+    │   └── Api/                  # REST API kontrolcüleri (TemelApiController + 7 API kontrolcüsü)
+    ├── Data/                     # VeritabaniBaglami (EF Core IdentityDbContext) ve VeriBaslatici
+    ├── DTO/                      # API/MCP giriş-çıkış DTO'ları, SayfaliSonucDto, RaporDto, Yanıt zarfları
+    ├── Mcp/                      # MCP sunucu araç sınıfları (McpOkumaAraclari, McpYazmaAraclari)
+    ├── Migrations/               # EF Core Code First migrasyonları (3 migrasyon + ModelSnapshot)
+    ├── Models/                   # 6 temel alan varlığı ve ErrorViewModel
+    ├── Properties/               # launchSettings.json geliştirme profilleri
+    ├── Servisler/                # Ortak iş kuralı servisleri, RaporApiServisi, MCP ve Asistan servisleri
+    ├── ViewModels/               # MVC ekranları ve formlar için ViewModel sınıfları
+    ├── Views/                    # Razor görünümleri, rol bazlı _Layout.cshtml ve _Layout.cshtml.css
+    ├── wwwroot/                  # Statik varlıklar (css/site.css, js/site.js, lib/, uploads/)
+    ├── Program.cs                # DI kayıtları, Identity, Cookie JSON olayları, API ve /mcp yapılandırması
+    ├── appsettings.json          # Varsayılan SQLite bağlantı dizesi ve günlükleme ayarları
+    └── VeterinerRandevuSistemi.csproj
 ```
 
-### Veri Modeli Özeti (`Models/` & `Data/VeritabaniBaglami.cs`)
+### Veri Modeli Özeti (`VeterinerRandevuSistemi/Models/` & `VeterinerRandevuSistemi/Data/VeritabaniBaglami.cs`)
 - **`Klinik`:** `Id`, `Ad` (150), `Adres` (300), `Telefon` (20), `AcilisSaati`, `KapanisSaati`. Alt `Hizmetler` ve `Hekimler` için `Cascade` silme uygulanır.
 - **`Hizmet`:** `Id`, `KlinikId`, `Ad` (120), `Aciklama` (500), `SureDakika`, `Ucret` (`decimal(10,2)`).
 - **`VeterinerHekim`:** `Id`, `KlinikId`, `KullaniciId` (indeksli), `AdSoyad` (120), `UzmanlikAlani` (120), `CalismaBaslangic`, `CalismaBitis`.
 - **`EvcilHayvan`:** `Id`, `SahipKullaniciId` (zorunlu, indeksli), `Ad` (80), `Tur` (60), `Irk` (80), `DogumTarihi`, `KiloKg` (`decimal(6,2)`), `FotografYolu` (300). Bağlı `AsiKayitlari` ve `Randevular` için `Cascade` silme uygulanır.
 - **`AsiKaydi`:** `Id`, `EvcilHayvanId`, `AsiAdi` (120), `YapilmaTarihi`, `SonrakiDozTarihi`, `Notlar` (500).
 - **`Randevu`:** `Id`, `KlinikId`, `HizmetId`, `VeterinerHekimId`, `EvcilHayvanId`, `BaslangicZamani`, `BitisZamani`, `Ucret` (`decimal(10,2)`), `Durum` (varsayılan `"Bekliyor"` — geçerli sabitler: `Bekliyor`, `Onaylandi`, `Reddedildi`, `Tamamlandi`, `IptalEdildi`), `MuayeneNotu` (1000) ve değişiklik talebi alanları (`TalepEdilenHizmetId`, `TalepEdilenVeterinerHekimId`, `TalepEdilenBaslangicZamani`, `DegisiklikTalepAciklamasi`, `DegisiklikTalepDurumu`). Klinik, hizmet ve hekim ilişkileri `Restrict` silme davranışına sahiptir; `(VeterinerHekimId, BaslangicZamani)` ve `DegisiklikTalepDurumu` alanlarında indeks bulunur.
-- **Migrasyonlar (`Migrations/`):** `IlkKurulum`, `HekimKullaniciIliskisi`, `RandevuDegisiklikTalebi`.
+- **Migrasyonlar (`VeterinerRandevuSistemi/Migrations/`):** `IlkKurulum`, `HekimKullaniciIliskisi`, `RandevuDegisiklikTalebi`.
 
 > [Görsel Taslağı: Veritabanı ER Diyagramı (6 varlık, AspNetUsers ilişkileri ve Cascade/Restrict kenarları) eklenecek]
 
@@ -103,7 +107,7 @@ VeterinerRandevuSistemi/
 
 ## 4. REST API Uçları ve MCP Araçları
 
-### REST API Uçları (`Controllers/Api/`) — Toplam 35 Uç
+### REST API Uçları (`VeterinerRandevuSistemi/Controllers/Api/`) — Toplam 35 Uç
 Tüm API yanıtları `ApiYanitDto<T>` (`BasariliMi`, `Mesaj`, `Hatalar`, `Veri`) zarfında, listeleme uçları ise `SayfaliSonucDto<T>` (`SayfaNo`, `SayfaBoyutu`, `ToplamKayit`, `ToplamSayfa`, `Ogeler`) yapısında döner.
 
 #### Kaynak Uçları (30 Uç)
@@ -182,7 +186,7 @@ MCP uç noktası `McpYetkiPolitikasi` ile korunur; tüm araçlar `McpYanitDto<T>
 
 ## 5. Tarayıcı Tabanlı Yerel Asistan (`/Asistan`)
 
-`/Asistan` modülü, harici bir yapay zeka API'sine bağlanmadan yerel anahtar kelime, tarih/saat ve kayıt eşleştirmesiyle kullanıcı komutlarını doğrudan mevcut `IMcpSorguServisi` ve `IMcpIslemServisi` çağrılarına yönlendirir (`Servisler/AsistanServisi.cs`). `AsistanController` sınıf düzeyinde yalnızca `RolUye` ve `RolAdmin` rollerine açıktır; `RolVeteriner` ve anonim istekler reddedilir.
+`/Asistan` modülü, harici bir yapay zeka API'sine bağlanmadan yerel anahtar kelime, tarih/saat ve kayıt eşleştirmesiyle kullanıcı komutlarını doğrudan mevcut `IMcpSorguServisi` ve `IMcpIslemServisi` çağrılarına yönlendirir (`VeterinerRandevuSistemi/Servisler/AsistanServisi.cs`). `AsistanController` sınıf düzeyinde yalnızca `RolUye` ve `RolAdmin` rollerine açıktır; `RolVeteriner` ve anonim istekler reddedilir.
 
 ### `RolUye` (Üye Asistanı) Akışı
 - **9 Hızlı Komut:** `ozet`, `hayvanlar`, `asilar`, `randevular`, `calisma_saatleri`, `klinikler`, `hizmetler`, `hekimler`, `randevu_hazirla`.
@@ -212,16 +216,17 @@ MCP uç noktası `McpYetkiPolitikasi` ile korunur; tüm araçlar `McpYanitDto<T>
 - **.NET 10 SDK** (`net10.0` hedef çerçevesi)
 
 ### Yapılandırma
-1. Varsayılan SQLite bağlantı dizesi `appsettings.json` içinde `"ConnectionStrings": { "VarsayilanBaglanti": "Data Source=VeterinerRandevu.db" }` olarak tanımlıdır.
-2. Başlangıç yönetici hesabının uygulama başlangıcında oluşturulabilmesi için `BaslangicYonetici:Eposta` ve `BaslangicYonetici:Sifre` değerlerini repoya eklenmeyen `dotnet user-secrets` veya `appsettings.Development.json` üzerinden tanımlayın:
+1. Varsayılan SQLite bağlantı dizesi `VeterinerRandevuSistemi/appsettings.json` içinde `"ConnectionStrings": { "VarsayilanBaglanti": "Data Source=VeterinerRandevu.db" }` olarak tanımlıdır.
+2. Başlangıç yönetici hesabının uygulama başlangıcında oluşturulabilmesi için `BaslangicYonetici:Eposta` ve `BaslangicYonetici:Sifre` değerlerini repoya eklenmeyen `dotnet user-secrets` veya `VeterinerRandevuSistemi/appsettings.Development.json` üzerinden tanımlayın:
 
 ```powershell
+cd VeterinerRandevuSistemi
 dotnet user-secrets init
 dotnet user-secrets set "BaslangicYonetici:Eposta" "yonetici@ornek.com"
 dotnet user-secrets set "BaslangicYonetici:Sifre" "<guclu-parola>"
 ```
 
-Alternatif olarak yerel `appsettings.Development.json` örneği:
+Alternatif olarak yerel `VeterinerRandevuSistemi/appsettings.Development.json` örneği:
 
 ```json
 {
@@ -234,16 +239,17 @@ Alternatif olarak yerel `appsettings.Development.json` örneği:
 
 ### Çalıştırma
 ```powershell
+cd VeterinerRandevuSistemi
 dotnet restore
 dotnet build
 dotnet run
 ```
 
-- `Properties/launchSettings.json` geliştirme profilleri: `https://localhost:7294` ve `http://localhost:5161`
+- `VeterinerRandevuSistemi/Properties/launchSettings.json` geliştirme profilleri: `https://localhost:7294` ve `http://localhost:5161`
 - Uygulama ilk çalıştırmada `VeriBaslatici.BaslatAsync` üzerinden EF Core SQLite migrasyonlarını uygular, 3 rolü (`Admin`, `Veteriner`, `Uye`) oluşturur, yapılandırılmışsa başlangıç yönetici hesabına `Admin` rolü atar ve `Klinikler` tablosu boşsa örnek klinik, 4 hizmet ve 2 veteriner hekim kaydı yükler.
 
 ### Derleme ve Temel Doğrulama Adımları
-1. **Derleme Kontrolü:** `dotnet build` çıktısının `0 Hata` ve `0 Uyarı` verdiğini doğrulayın.
+1. **Derleme Kontrolü:** `VeterinerRandevuSistemi` dizininde `dotnet build` çıktısının `0 Hata` ve `0 Uyarı` verdiğini doğrulayın.
 2. **Yetki ve Kimlik Kontrolleri:**
    - Oturumsuz `GET /api/randevular` ve `POST /mcp` isteklerinin yönlendirme yerine `401 Unauthorized` JSON döndürdüğünü doğrulayın.
    - `RolUye` kullanıcısı ile `GET /api/rapor/klinik-yogunluk`, `Klinik/Olustur` ve `Asistan/RandevuDurumOnizle` isteklerinin `403` / yetkisiz erişim döndürdüğünü doğrulayın.

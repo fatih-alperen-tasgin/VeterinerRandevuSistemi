@@ -21,8 +21,6 @@ olusturucu.Services.AddDbContext<VeritabaniBaglami>(secenekler =>
 olusturucu.Services
     .AddIdentity<IdentityUser, IdentityRole>(secenekler =>
     {
-        // Odev gereksinimi olan "sau" parolasinin olusturulabilmesi icin
-        // parola kurallari gevsetilmistir. Canli ortamda guclu parola zorunlu tutulmalidir.
         secenekler.Password.RequireDigit = false;
         secenekler.Password.RequireLowercase = false;
         secenekler.Password.RequireUppercase = false;

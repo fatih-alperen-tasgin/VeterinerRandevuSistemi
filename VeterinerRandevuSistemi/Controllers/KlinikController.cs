@@ -30,6 +30,7 @@ public class KlinikController : Controller
     {
         KlinikFormViewModel model = new KlinikFormViewModel
         {
+            CalismaSaatiModu = Klinik.ModStandart,
             AcilisSaati = new TimeOnly(9, 0),
             KapanisSaati = new TimeOnly(18, 0)
         };
@@ -47,7 +48,7 @@ public class KlinikController : Controller
             return RedirectToAction(nameof(Olustur));
         }
 
-        Temizle(model);
+        TemizleVeModSaatleriniUygula(model);
         if (!ModelState.IsValid)
         {
             return View(model);
@@ -58,8 +59,9 @@ public class KlinikController : Controller
             Ad = model.Ad,
             Adres = model.Adres,
             Telefon = model.Telefon,
-            AcilisSaati = model.AcilisSaati,
-            KapanisSaati = model.KapanisSaati
+            CalismaSaatiModu = model.CalismaSaatiModu,
+            AcilisSaati = model.AcilisSaati ?? new TimeOnly(9, 0),
+            KapanisSaati = model.KapanisSaati ?? new TimeOnly(18, 0)
         };
 
         ServisSonucu<Klinik> sonuc = await _klinikServisi.OlusturAsync(yeniKlinik);
@@ -95,6 +97,9 @@ public class KlinikController : Controller
             Ad = klinik.Ad,
             Adres = klinik.Adres ?? string.Empty,
             Telefon = klinik.Telefon ?? string.Empty,
+            CalismaSaatiModu = string.IsNullOrWhiteSpace(klinik.CalismaSaatiModu)
+                ? Klinik.ModStandart
+                : klinik.CalismaSaatiModu,
             AcilisSaati = klinik.AcilisSaati,
             KapanisSaati = klinik.KapanisSaati
         };
@@ -112,7 +117,7 @@ public class KlinikController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        Temizle(model);
+        TemizleVeModSaatleriniUygula(model);
         if (!ModelState.IsValid)
         {
             return View(model);
@@ -124,8 +129,9 @@ public class KlinikController : Controller
             Ad = model.Ad,
             Adres = model.Adres,
             Telefon = model.Telefon,
-            AcilisSaati = model.AcilisSaati,
-            KapanisSaati = model.KapanisSaati
+            CalismaSaatiModu = model.CalismaSaatiModu,
+            AcilisSaati = model.AcilisSaati ?? new TimeOnly(9, 0),
+            KapanisSaati = model.KapanisSaati ?? new TimeOnly(18, 0)
         };
 
         ServisSonucu<Klinik> sonuc = await _klinikServisi.GuncelleAsync(guncelKlinik);
@@ -179,10 +185,22 @@ public class KlinikController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    private static void Temizle(KlinikFormViewModel model)
+    private void TemizleVeModSaatleriniUygula(KlinikFormViewModel model)
     {
         model.Ad = model.Ad?.Trim() ?? string.Empty;
         model.Adres = model.Adres?.Trim() ?? string.Empty;
         model.Telefon = model.Telefon?.Trim() ?? string.Empty;
+        model.CalismaSaatiModu = string.IsNullOrWhiteSpace(model.CalismaSaatiModu)
+            ? Klinik.ModStandart
+            : model.CalismaSaatiModu.Trim();
+
+        // 7/24 modunda arayuzdeki saat alanlari kilitlenip gonderilmediginden sunucu tarafinda sabit aralik atanir.
+        if (model.CalismaSaatiModu == Klinik.ModYediYirmiDort)
+        {
+            model.AcilisSaati = new TimeOnly(0, 0);
+            model.KapanisSaati = new TimeOnly(23, 59);
+            ModelState.Remove(nameof(model.AcilisSaati));
+            ModelState.Remove(nameof(model.KapanisSaati));
+        }
     }
 }

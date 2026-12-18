@@ -48,6 +48,7 @@ public class RaporApiServisi : IRaporApiServisi
                 Ad = k.Ad,
                 Adres = k.Adres,
                 Telefon = k.Telefon,
+                CalismaSaatiModu = k.CalismaSaatiModu,
                 AcilisSaati = k.AcilisSaati,
                 KapanisSaati = k.KapanisSaati
             })
@@ -74,6 +75,7 @@ public class RaporApiServisi : IRaporApiServisi
                 Ad = k.Ad,
                 Adres = k.Adres,
                 Telefon = k.Telefon,
+                CalismaSaatiModu = k.CalismaSaatiModu,
                 AcilisSaati = k.AcilisSaati,
                 KapanisSaati = k.KapanisSaati
             })

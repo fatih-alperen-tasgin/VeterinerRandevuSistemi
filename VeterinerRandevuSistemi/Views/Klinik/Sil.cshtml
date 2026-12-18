@@ -37,8 +37,12 @@
 
                     <dt class="col-sm-4 mb-0">Çalışma Saatleri</dt>
                     <dd class="col-sm-8 mb-0">
-                        <span class="vrs-durum-rozet vrs-durum-notr">
-                            @Model.AcilisSaati.ToString("HH:mm") - @Model.KapanisSaati.ToString("HH:mm")
+                        @{
+                            bool yediYirmiDortMu = string.Equals(Model.CalismaSaatiModu, Klinik.ModYediYirmiDort, StringComparison.Ordinal);
+                            string rozetSinifi = yediYirmiDortMu ? "vrs-durum-onaylandi" : "vrs-durum-notr";
+                        }
+                        <span class="vrs-durum-rozet @rozetSinifi">
+                            @Model.CalismaSaatiOzetiGetir()
                         </span>
                     </dd>
                 </dl>

@@ -11,6 +11,65 @@
         });
     }
 
+    function klinikCalismaSaatleriniGuncelle(modSecici) {
+        var form = modSecici.closest('form');
+        if (!form) {
+            return;
+        }
+
+        var saatAlani = form.querySelector('[data-vrs-saat-alani]');
+        var bilgiNotu = form.querySelector('[data-vrs-yedi-yirmi-dort-not]');
+        if (!saatAlani) {
+            return;
+        }
+
+        var yediYirmiDortMu = modSecici.value === 'YediYirmiDort';
+        var acilisGirdisi = saatAlani.querySelector('input[name="AcilisSaati"]');
+        var kapanisGirdisi = saatAlani.querySelector('input[name="KapanisSaati"]');
+
+        saatAlani.classList.toggle('d-none', yediYirmiDortMu);
+        if (bilgiNotu) {
+            bilgiNotu.classList.toggle('d-none', !yediYirmiDortMu);
+        }
+
+        if (acilisGirdisi) {
+            acilisGirdisi.disabled = yediYirmiDortMu;
+            if (!yediYirmiDortMu && (!acilisGirdisi.value || acilisGirdisi.value === '00:00')) {
+                acilisGirdisi.value = '09:00';
+            }
+        }
+
+        if (kapanisGirdisi) {
+            kapanisGirdisi.disabled = yediYirmiDortMu;
+            if (!yediYirmiDortMu && (!kapanisGirdisi.value || kapanisGirdisi.value === '23:59')) {
+                kapanisGirdisi.value = '18:00';
+            }
+        }
+    }
+
+    document.querySelectorAll('[data-vrs-calisma-modu]').forEach(function (modSecici) {
+        klinikCalismaSaatleriniGuncelle(modSecici);
+        modSecici.addEventListener('change', function () {
+            klinikCalismaSaatleriniGuncelle(modSecici);
+        });
+    });
+
+    document.querySelectorAll('[data-vrs-randevu-klinik-filtre]').forEach(function (klinikSecici) {
+        klinikSecici.addEventListener('change', function () {
+            var form = klinikSecici.closest('form');
+            if (!form) {
+                return;
+            }
+
+            var hekimSecici = form.querySelector('select[name="hekimId"]');
+            if (hekimSecici) {
+                hekimSecici.value = '';
+            }
+
+            form.submit();
+        });
+    });
+
     document.addEventListener('submit', function (olay) {
         var form = olay.target;
         if (!form || form.tagName !== 'FORM') {

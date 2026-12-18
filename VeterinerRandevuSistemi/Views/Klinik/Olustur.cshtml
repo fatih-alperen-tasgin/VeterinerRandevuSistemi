@@ -1,6 +1,7 @@
 @model KlinikFormViewModel
 @{
     ViewData["Title"] = "Yeni Klinik Ekle";
+    bool yediYirmiDortMu = string.Equals(Model.CalismaSaatiModu, Klinik.ModYediYirmiDort, StringComparison.Ordinal);
 }
 
 <div class="row justify-content-center">
@@ -8,7 +9,7 @@
         <div class="vrs-sayfa-baslik">
             <div>
                 <h1 class="h3 mb-1">Yeni Klinik Oluştur</h1>
-                <p class="vrs-sayfa-alt-metin">Kliniğin iletişim bilgilerini ve günlük çalışma saatlerini tanımlayın.</p>
+                <p class="vrs-sayfa-alt-metin">Kliniğin iletişim bilgilerini ve çalışma düzenini tanımlayın.</p>
             </div>
             <a asp-action="Index" class="btn btn-outline-secondary">Klinikler</a>
         </div>
@@ -33,20 +34,36 @@
 
                     <div class="mb-4">
                         <label asp-for="Telefon" class="form-label"></label>
-                        <input asp-for="Telefon" class="form-control" placeholder="Örn: 0264 555 01 01" />
+                        <input asp-for="Telefon" type="tel" class="form-control" placeholder="Örn: 0264 555 01 01" />
+                        <div class="form-text">Yalnızca rakam, boşluk, +, -, ( ve ) karakterleri; en az 10 rakam. Harf girilemez.</div>
                         <span asp-validation-for="Telefon" class="text-danger small"></span>
                     </div>
 
                     <h2 class="vrs-form-bolum-baslik">2. Çalışma Saatleri</h2>
-                    <div class="row g-3 mb-4">
+                    <div class="mb-3">
+                        <label asp-for="CalismaSaatiModu" class="form-label"></label>
+                        <select asp-for="CalismaSaatiModu" class="form-select" data-vrs-calisma-modu>
+                            <option value="@Klinik.ModStandart">@Klinik.CalismaModuEtiketiGetir(Klinik.ModStandart)</option>
+                            <option value="@Klinik.ModYediYirmiDort">@Klinik.CalismaModuEtiketiGetir(Klinik.ModYediYirmiDort)</option>
+                            <option value="@Klinik.ModHaftaIci">@Klinik.CalismaModuEtiketiGetir(Klinik.ModHaftaIci)</option>
+                            <option value="@Klinik.ModPazarKapali">@Klinik.CalismaModuEtiketiGetir(Klinik.ModPazarKapali)</option>
+                        </select>
+                        <span asp-validation-for="CalismaSaatiModu" class="text-danger small"></span>
+                    </div>
+
+                    <div class="alert alert-info vrs-uyari mb-3 @(yediYirmiDortMu ? "" : "d-none")" data-vrs-yedi-yirmi-dort-not role="status">
+                        7/24 Açık modunda klinik çalışma saatleri sistem tarafından otomatik olarak <strong>00:00 - 23:59</strong> aralığına sabitlenir.
+                    </div>
+
+                    <div class="row g-3 mb-4 @(yediYirmiDortMu ? "d-none" : "")" data-vrs-saat-alani>
                         <div class="col-md-6">
                             <label asp-for="AcilisSaati" class="form-label"></label>
-                            <input asp-for="AcilisSaati" type="time" asp-format="{0:HH:mm}" class="form-control" />
+                            <input asp-for="AcilisSaati" type="time" asp-format="{0:HH:mm}" class="form-control" disabled="@(yediYirmiDortMu ? "disabled" : null)" />
                             <span asp-validation-for="AcilisSaati" class="text-danger small"></span>
                         </div>
                         <div class="col-md-6">
                             <label asp-for="KapanisSaati" class="form-label"></label>
-                            <input asp-for="KapanisSaati" type="time" asp-format="{0:HH:mm}" class="form-control" />
+                            <input asp-for="KapanisSaati" type="time" asp-format="{0:HH:mm}" class="form-control" disabled="@(yediYirmiDortMu ? "disabled" : null)" />
                             <span asp-validation-for="KapanisSaati" class="text-danger small"></span>
                         </div>
                     </div>

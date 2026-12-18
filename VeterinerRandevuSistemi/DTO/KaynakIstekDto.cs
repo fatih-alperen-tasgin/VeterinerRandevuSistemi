@@ -14,6 +14,9 @@ public class KlinikIstekDto
     [StringLength(20, ErrorMessage = "Telefon en fazla 20 karakter olabilir.")]
     public string? Telefon { get; set; }
 
+    [StringLength(30, ErrorMessage = "Calisma saati modu en fazla 30 karakter olabilir.")]
+    public string CalismaSaatiModu { get; set; } = Models.Klinik.ModStandart;
+
     public TimeOnly AcilisSaati { get; set; } = new(9, 0);
 
     public TimeOnly KapanisSaati { get; set; } = new(18, 0);

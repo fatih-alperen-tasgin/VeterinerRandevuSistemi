@@ -10,6 +10,8 @@ public class KlinikDto
 
     public string? Telefon { get; set; }
 
+    public string CalismaSaatiModu { get; set; } = Models.Klinik.ModStandart;
+
     public TimeOnly AcilisSaati { get; set; }
 
     public TimeOnly KapanisSaati { get; set; }

@@ -65,6 +65,7 @@ public class KlinikApiController : TemelApiController
             Ad = istek.Ad,
             Adres = istek.Adres,
             Telefon = istek.Telefon,
+            CalismaSaatiModu = istek.CalismaSaatiModu,
             AcilisSaati = istek.AcilisSaati,
             KapanisSaati = istek.KapanisSaati
         };
@@ -112,6 +113,7 @@ public class KlinikApiController : TemelApiController
             Ad = istek.Ad,
             Adres = istek.Adres,
             Telefon = istek.Telefon,
+            CalismaSaatiModu = istek.CalismaSaatiModu,
             AcilisSaati = istek.AcilisSaati,
             KapanisSaati = istek.KapanisSaati
         };

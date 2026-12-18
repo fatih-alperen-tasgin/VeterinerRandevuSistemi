@@ -15,7 +15,7 @@ namespace VeterinerRandevuSistemi.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole", b =>
                 {
@@ -332,6 +332,13 @@ namespace VeterinerRandevuSistemi.Migrations
                     b.Property<string>("Adres")
                         .HasMaxLength(300)
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("CalismaSaatiModu")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Standart");
 
                     b.Property<TimeOnly>("KapanisSaati")
                         .HasColumnType("time");

@@ -52,8 +52,12 @@ else
                             <td class="vrs-not-hucre">@(string.IsNullOrWhiteSpace(klinik.Adres) ? "-" : klinik.Adres)</td>
                             <td class="text-nowrap">@(string.IsNullOrWhiteSpace(klinik.Telefon) ? "-" : klinik.Telefon)</td>
                             <td class="text-nowrap">
-                                <span class="vrs-durum-rozet vrs-durum-notr">
-                                    @klinik.AcilisSaati.ToString("HH:mm") - @klinik.KapanisSaati.ToString("HH:mm")
+                                @{
+                                    bool yediYirmiDortMu = string.Equals(klinik.CalismaSaatiModu, Klinik.ModYediYirmiDort, StringComparison.Ordinal);
+                                    string rozetSinifi = yediYirmiDortMu ? "vrs-durum-onaylandi" : "vrs-durum-notr";
+                                }
+                                <span class="vrs-durum-rozet @rozetSinifi">
+                                    @klinik.CalismaSaatiOzetiGetir()
                                 </span>
                             </td>
                             <td class="text-end">

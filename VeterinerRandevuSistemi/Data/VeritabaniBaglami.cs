@@ -34,6 +34,10 @@ public class VeritabaniBaglami : IdentityDbContext<IdentityUser>
             varlik.Property(k => k.Ad).IsRequired().HasMaxLength(150);
             varlik.Property(k => k.Adres).HasMaxLength(300);
             varlik.Property(k => k.Telefon).HasMaxLength(20);
+            varlik.Property(k => k.CalismaSaatiModu)
+                .IsRequired()
+                .HasMaxLength(30)
+                .HasDefaultValue(Klinik.ModStandart);
             varlik.Property(k => k.AcilisSaati).HasColumnType("time");
             varlik.Property(k => k.KapanisSaati).HasColumnType("time");
         });

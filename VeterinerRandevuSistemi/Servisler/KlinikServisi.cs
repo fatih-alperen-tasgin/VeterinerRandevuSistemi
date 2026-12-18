@@ -6,6 +6,9 @@ namespace VeterinerRandevuSistemi.Servisler;
 
 public class KlinikServisi : IKlinikServisi
 {
+    private const int TelefonEnCokUzunluk = 20;
+    private const int TelefonEnAzRakamSayisi = 10;
+
     private readonly VeritabaniBaglami _baglam;
 
     public KlinikServisi(VeritabaniBaglami baglam)
@@ -71,6 +74,7 @@ public class KlinikServisi : IKlinikServisi
         mevcut.Ad = klinik.Ad;
         mevcut.Adres = klinik.Adres;
         mevcut.Telefon = klinik.Telefon;
+        mevcut.CalismaSaatiModu = klinik.CalismaSaatiModu;
         mevcut.AcilisSaati = klinik.AcilisSaati;
         mevcut.KapanisSaati = klinik.KapanisSaati;
 
@@ -104,6 +108,51 @@ public class KlinikServisi : IKlinikServisi
         return ServisSonucu.Basari("Klinik basariyla silindi.");
     }
 
+    public static ServisSonucu TelefonDogrula(string? telefon)
+    {
+        if (string.IsNullOrWhiteSpace(telefon))
+        {
+            return ServisSonucu.Hata("Telefon numarası zorunludur.");
+        }
+
+        string temizTelefon = telefon.Trim();
+        if (temizTelefon.Length > TelefonEnCokUzunluk)
+        {
+            return ServisSonucu.Hata($"Telefon numarası en fazla {TelefonEnCokUzunluk} karakter olmalıdır.");
+        }
+
+        int rakamSayisi = 0;
+
+        foreach (char karakter in temizTelefon)
+        {
+            if (char.IsDigit(karakter))
+            {
+                rakamSayisi++;
+                continue;
+            }
+
+            if (char.IsLetter(karakter))
+            {
+                return ServisSonucu.Hata(
+                    "Telefon numarası harf içeremez. Yalnızca rakam, boşluk, +, -, ( ve ) karakterlerini kullanın (en az 10 rakam).");
+            }
+
+            if (karakter is not (' ' or '+' or '-' or '(' or ')'))
+            {
+                return ServisSonucu.Hata(
+                    "Telefon numarasında geçersiz karakter var. Yalnızca rakam, boşluk, +, -, ( ve ) karakterlerini kullanın (en az 10 rakam).");
+            }
+        }
+
+        if (rakamSayisi < TelefonEnAzRakamSayisi)
+        {
+            return ServisSonucu.Hata(
+                $"Telefon numarası en az {TelefonEnAzRakamSayisi} rakam içermelidir (ör. 0264 555 01 01).");
+        }
+
+        return ServisSonucu.Basari();
+    }
+
     private static ServisSonucu Dogrula(Klinik? klinik)
     {
         if (klinik == null)
@@ -121,12 +170,23 @@ public class KlinikServisi : IKlinikServisi
             return ServisSonucu.Hata("Klinik adresi bos birakilamaz.");
         }
 
-        if (string.IsNullOrWhiteSpace(klinik.Telefon))
+        ServisSonucu telefonDogrulama = TelefonDogrula(klinik.Telefon);
+        if (!telefonDogrulama.Basarili)
         {
-            return ServisSonucu.Hata("Telefon numarasi bos birakilamaz.");
+            return telefonDogrulama;
         }
 
-        if (klinik.AcilisSaati >= klinik.KapanisSaati)
+        string temizMod = string.IsNullOrWhiteSpace(klinik.CalismaSaatiModu)
+            ? Klinik.ModStandart
+            : klinik.CalismaSaatiModu.Trim();
+
+        if (!Klinik.CalismaModuGecerliMi(temizMod))
+        {
+            return ServisSonucu.Hata("Gecersiz calisma saati modu secildi.");
+        }
+
+        // 7/24 acik modunda acilis ve kapanis saatleri sunucu tarafinda 00:00 - 23:59 olarak sabitlenir.
+        if (temizMod != Klinik.ModYediYirmiDort && klinik.AcilisSaati >= klinik.KapanisSaati)
         {
             return ServisSonucu.Hata("Acilis saati kapanis saatinden once olmalidir.");
         }
@@ -139,5 +199,15 @@ public class KlinikServisi : IKlinikServisi
         klinik.Ad = klinik.Ad.Trim();
         klinik.Adres = klinik.Adres?.Trim();
         klinik.Telefon = klinik.Telefon?.Trim();
+        klinik.CalismaSaatiModu = string.IsNullOrWhiteSpace(klinik.CalismaSaatiModu)
+            ? Klinik.ModStandart
+            : klinik.CalismaSaatiModu.Trim();
+
+        // Hekim ve randevu saat karsilastirmalarinin tum gunu kapsamasi icin 7/24 modunda sabit aralik atanir.
+        if (klinik.CalismaSaatiModu == Klinik.ModYediYirmiDort)
+        {
+            klinik.AcilisSaati = new TimeOnly(0, 0);
+            klinik.KapanisSaati = new TimeOnly(23, 59);
+        }
     }
 }

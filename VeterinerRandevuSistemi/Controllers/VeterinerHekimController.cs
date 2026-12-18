@@ -14,14 +14,14 @@ public class VeterinerHekimController : Controller
 {
     private readonly IVeterinerHekimServisi _hekimServisi;
     private readonly IKlinikServisi _klinikServisi;
-    private readonly UserManager<IdentityUser> _kullaniciYoneticisi;
+    private readonly UserManager<UygulamaKullanicisi> _kullaniciYoneticisi;
     private readonly RoleManager<IdentityRole> _rolYoneticisi;
     private readonly ILogger<VeterinerHekimController> _gunlukleyici;
 
     public VeterinerHekimController(
         IVeterinerHekimServisi hekimServisi,
         IKlinikServisi klinikServisi,
-        UserManager<IdentityUser> kullaniciYoneticisi,
+        UserManager<UygulamaKullanicisi> kullaniciYoneticisi,
         RoleManager<IdentityRole> rolYoneticisi,
         ILogger<VeterinerHekimController> gunlukleyici)
     {
@@ -41,29 +41,39 @@ public class VeterinerHekimController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(int? klinikId = null, string? uzmanlikFiltresi = null)
     {
+        if (TempData.Peek("TekSeferlikSifreDegeri") != null)
+        {
+            // Tek seferlik gecici sifre gosterilen yanit tarayici veya ara belleklerde saklanmamalidir.
+            Response.Headers.CacheControl = "no-store";
+        }
+
         int? gecerliKlinikId = klinikId.HasValue && klinikId.Value > 0 ? klinikId : null;
         string? temizUzmanlik = string.IsNullOrWhiteSpace(uzmanlikFiltresi) ? null : uzmanlikFiltresi.Trim();
 
         List<Klinik> klinikler = await _klinikServisi.TumunuGetirAsync();
         List<VeterinerHekim> hekimler = await _hekimServisi.TumunuGetirAsync(gecerliKlinikId, temizUzmanlik);
-        IList<IdentityUser> veterinerKullanicilar = await _kullaniciYoneticisi.GetUsersInRoleAsync(VeriBaslatici.RolVeteriner);
+        IList<UygulamaKullanicisi> veterinerKullanicilar = await _kullaniciYoneticisi.GetUsersInRoleAsync(VeriBaslatici.RolVeteriner);
 
-        Dictionary<string, string> kullaniciEpostaHaritasi = veterinerKullanicilar
-            .ToDictionary(k => k.Id, k => k.Email ?? k.UserName ?? k.Id);
+        Dictionary<string, UygulamaKullanicisi> kullaniciHaritasi = veterinerKullanicilar
+            .ToDictionary(k => k.Id, k => k);
 
         List<VeterinerHekimListeSatiriViewModel> satirlar = hekimler.Select(h =>
         {
             string? bagliEposta = null;
+            bool sifreTanimliMi = false;
+
             if (!string.IsNullOrWhiteSpace(h.KullaniciId) &&
-                kullaniciEpostaHaritasi.TryGetValue(h.KullaniciId, out string? bulunanEposta))
+                kullaniciHaritasi.TryGetValue(h.KullaniciId, out UygulamaKullanicisi? bulunanKullanici))
             {
-                bagliEposta = bulunanEposta;
+                bagliEposta = bulunanKullanici.Email ?? bulunanKullanici.UserName ?? bulunanKullanici.Id;
+                sifreTanimliMi = !string.IsNullOrWhiteSpace(bulunanKullanici.PasswordHash);
             }
 
             return new VeterinerHekimListeSatiriViewModel
             {
                 Hekim = h,
-                BagliKullaniciEposta = bagliEposta
+                BagliKullaniciEposta = bagliEposta,
+                SifreTanimliMi = sifreTanimliMi
             };
         }).ToList();
 
@@ -92,7 +102,8 @@ public class VeterinerHekimController : Controller
         {
             CalismaBaslangic = new TimeOnly(9, 0),
             CalismaBitis = new TimeOnly(17, 0),
-            HesapSecimModu = VeterinerHekimFormViewModel.ModYok
+            HesapSecimModu = VeterinerHekimFormViewModel.ModYok,
+            RastgeleGucluSifreUret = true
         };
 
         await SecenekleriDoldurAsync(model, haricHekimId: null);
@@ -123,7 +134,7 @@ public class VeterinerHekimController : Controller
             return View(model);
         }
 
-        (bool hesapHazir, string? secilenKullaniciId, IdentityUser? yeniOlusturulanKullanici) =
+        (bool hesapHazir, string? secilenKullaniciId, UygulamaKullanicisi? yeniOlusturulanKullanici, string? uretilenSifre) =
             await VeterinerKullaniciHazirlaAsync(model, haricHekimId: null);
 
         if (!hesapHazir)
@@ -149,6 +160,12 @@ public class VeterinerHekimController : Controller
             ModelState.AddModelError(string.Empty, sonuc.Mesaj);
             await SecenekleriDoldurAsync(model, haricHekimId: null);
             return View(model);
+        }
+
+        if (yeniOlusturulanKullanici != null && !string.IsNullOrWhiteSpace(uretilenSifre))
+        {
+            TempData["TekSeferlikSifreEposta"] = yeniOlusturulanKullanici.Email ?? yeniOlusturulanKullanici.UserName;
+            TempData["TekSeferlikSifreDegeri"] = uretilenSifre;
         }
 
         TempData["BasariMesaji"] = yeniOlusturulanKullanici != null
@@ -177,7 +194,7 @@ public class VeterinerHekimController : Controller
         string? bagliEposta = null;
         if (!string.IsNullOrWhiteSpace(hekim.KullaniciId))
         {
-            IdentityUser? bagliKullanici = await _kullaniciYoneticisi.FindByIdAsync(hekim.KullaniciId);
+            UygulamaKullanicisi? bagliKullanici = await _kullaniciYoneticisi.FindByIdAsync(hekim.KullaniciId);
             bagliEposta = bagliKullanici?.Email ?? bagliKullanici?.UserName;
         }
 
@@ -193,7 +210,8 @@ public class VeterinerHekimController : Controller
             BagliKullaniciEposta = bagliEposta,
             HesapSecimModu = string.IsNullOrWhiteSpace(hekim.KullaniciId)
                 ? VeterinerHekimFormViewModel.ModYok
-                : VeterinerHekimFormViewModel.ModMevcut
+                : VeterinerHekimFormViewModel.ModMevcut,
+            RastgeleGucluSifreUret = true
         };
 
         await SecenekleriDoldurAsync(model, haricHekimId: hekim.Id);
@@ -233,7 +251,7 @@ public class VeterinerHekimController : Controller
             return View(model);
         }
 
-        (bool hesapHazir, string? secilenKullaniciId, IdentityUser? yeniOlusturulanKullanici) =
+        (bool hesapHazir, string? secilenKullaniciId, UygulamaKullanicisi? yeniOlusturulanKullanici, string? uretilenSifre) =
             await VeterinerKullaniciHazirlaAsync(model, haricHekimId: id);
 
         if (!hesapHazir)
@@ -264,11 +282,131 @@ public class VeterinerHekimController : Controller
             return View(model);
         }
 
+        if (yeniOlusturulanKullanici != null && !string.IsNullOrWhiteSpace(uretilenSifre))
+        {
+            TempData["TekSeferlikSifreEposta"] = yeniOlusturulanKullanici.Email ?? yeniOlusturulanKullanici.UserName;
+            TempData["TekSeferlikSifreDegeri"] = uretilenSifre;
+        }
+
         TempData["BasariMesaji"] = yeniOlusturulanKullanici != null
             ? $"Veteriner hekim güncellendi ve yeni oluşturulan '{yeniOlusturulanKullanici.Email}' hesabı ile eşleştirildi."
             : "Veteriner hekim bilgileri başarıyla güncellendi.";
 
         return RedirectToAction(nameof(Index));
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> SifreBelirle(int id)
+    {
+        (bool gecerli, VeterinerHekim? hekim, UygulamaKullanicisi? kullanici, string? hataMesaji) =
+            await SifreIslemiIcinHekimVeKullaniciDogrulaAsync(id);
+
+        if (!gecerli || hekim == null || kullanici == null)
+        {
+            TempData["HataMesaji"] = hataMesaji ?? "Şifre işlemi için hekim hesabı doğrulanamadı.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        VeterinerHekimSifreBelirleViewModel model = new VeterinerHekimSifreBelirleViewModel
+        {
+            HekimId = hekim.Id,
+            HekimAdSoyad = hekim.AdSoyad,
+            BagliKullaniciEposta = kullanici.Email ?? kullanici.UserName ?? kullanici.Id,
+            MevcutSifreVarMi = await _kullaniciYoneticisi.HasPasswordAsync(kullanici),
+            RastgeleSifreUret = true
+        };
+
+        return View(model);
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SifreBelirle(int id, VeterinerHekimSifreBelirleViewModel? model)
+    {
+        if (model == null || id <= 0 || id != model.HekimId)
+        {
+            TempData["HataMesaji"] = "Geçersiz şifre belirleme isteği.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        (bool gecerli, VeterinerHekim? hekim, UygulamaKullanicisi? kullanici, string? hataMesaji) =
+            await SifreIslemiIcinHekimVeKullaniciDogrulaAsync(id);
+
+        if (!gecerli || hekim == null || kullanici == null)
+        {
+            TempData["HataMesaji"] = hataMesaji ?? "Şifre işlemi için hekim hesabı doğrulanamadı.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        model.HekimAdSoyad = hekim.AdSoyad;
+        model.BagliKullaniciEposta = kullanici.Email ?? kullanici.UserName ?? kullanici.Id;
+        model.MevcutSifreVarMi = await _kullaniciYoneticisi.HasPasswordAsync(kullanici);
+        model.IslemBasariliMi = false;
+        model.AtananGeciciSifre = null;
+
+        if (model.RastgeleSifreUret)
+        {
+            ModelState.Remove(nameof(model.YeniSifre));
+            ModelState.Remove(nameof(model.YeniSifreTekrar));
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return View(model);
+        }
+
+        string hedefSifre;
+        if (model.RastgeleSifreUret)
+        {
+            hedefSifre = GucluSifreYardimcisi.RastgeleGucluSifreUret();
+        }
+        else
+        {
+            ServisSonucu sifreKontrol = GucluSifreYardimcisi.Dogrula(model.YeniSifre);
+            if (!sifreKontrol.Basarili)
+            {
+                ModelState.AddModelError(nameof(model.YeniSifre), sifreKontrol.Mesaj);
+                return View(model);
+            }
+
+            hedefSifre = model.YeniSifre!;
+        }
+
+        IdentityResult islemSonucu;
+        if (model.MevcutSifreVarMi)
+        {
+            string sifirlamaJetonu = await _kullaniciYoneticisi.GeneratePasswordResetTokenAsync(kullanici);
+            islemSonucu = await _kullaniciYoneticisi.ResetPasswordAsync(kullanici, sifirlamaJetonu, hedefSifre);
+        }
+        else
+        {
+            islemSonucu = await _kullaniciYoneticisi.AddPasswordAsync(kullanici, hedefSifre);
+        }
+
+        if (!islemSonucu.Succeeded)
+        {
+            foreach (IdentityError hata in islemSonucu.Errors)
+            {
+                ModelState.AddModelError(string.Empty, IdentityHatasiniTurkceyeCevir(hata));
+            }
+
+            return View(model);
+        }
+
+        // Guvenlik geregi log kaydina yalnizca kimlikler yazilir, atanan sifre asla loglanmaz.
+        _gunlukleyici.LogInformation(
+            "Admin tarafindan veteriner hekim hesabi sifresi guncellendi. HekimId: {HekimId}, KullaniciId: {KullaniciId}",
+            hekim.Id,
+            kullanici.Id);
+
+        Response.Headers.CacheControl = "no-store";
+        model.MevcutSifreVarMi = true;
+        model.IslemBasariliMi = true;
+        model.AtananGeciciSifre = hedefSifre;
+        model.YeniSifre = null;
+        model.YeniSifreTekrar = null;
+
+        return View(model);
     }
 
     [HttpGet]
@@ -290,7 +428,7 @@ public class VeterinerHekimController : Controller
         string? bagliEposta = null;
         if (!string.IsNullOrWhiteSpace(hekim.KullaniciId))
         {
-            IdentityUser? bagliKullanici = await _kullaniciYoneticisi.FindByIdAsync(hekim.KullaniciId);
+            UygulamaKullanicisi? bagliKullanici = await _kullaniciYoneticisi.FindByIdAsync(hekim.KullaniciId);
             bagliEposta = bagliKullanici?.Email ?? bagliKullanici?.UserName;
         }
 
@@ -319,6 +457,39 @@ public class VeterinerHekimController : Controller
         return RedirectToAction(nameof(Index));
     }
 
+    private async Task<(bool Gecerli, VeterinerHekim? Hekim, UygulamaKullanicisi? Kullanici, string? HataMesaji)>
+        SifreIslemiIcinHekimVeKullaniciDogrulaAsync(int hekimId)
+    {
+        if (hekimId <= 0)
+        {
+            return (false, null, null, "Geçersiz veteriner hekim kimliği.");
+        }
+
+        VeterinerHekim? hekim = await _hekimServisi.IdIleGetirAsync(hekimId);
+        if (hekim == null)
+        {
+            return (false, null, null, "Veteriner hekim kaydı bulunamadı.");
+        }
+
+        if (string.IsNullOrWhiteSpace(hekim.KullaniciId))
+        {
+            return (false, null, null, "Bu hekime bağlı bir kullanıcı hesabı bulunmuyor. Önce düzenleme ekranından hesap bağlayın.");
+        }
+
+        UygulamaKullanicisi? kullanici = await _kullaniciYoneticisi.FindByIdAsync(hekim.KullaniciId);
+        if (kullanici == null)
+        {
+            return (false, null, null, "Hekime bağlı kullanıcı hesabı sistemde bulunamadı.");
+        }
+
+        if (!await _kullaniciYoneticisi.IsInRoleAsync(kullanici, VeriBaslatici.RolVeteriner))
+        {
+            return (false, null, null, "Şifre işlemi yalnızca 'Veteriner' rolündeki bağlı hesaplar için yapılabilir.");
+        }
+
+        return (true, hekim, kullanici, null);
+    }
+
     private async Task<bool> KlinikSaatleriniOnKontrolEtAsync(VeterinerHekimFormViewModel model)
     {
         Klinik? klinik = await _klinikServisi.IdIleGetirAsync(model.KlinikId);
@@ -339,13 +510,14 @@ public class VeterinerHekimController : Controller
         return true;
     }
 
-    private async Task<(bool Basarili, string? KullaniciId, IdentityUser? YeniKullanici)> VeterinerKullaniciHazirlaAsync(
-        VeterinerHekimFormViewModel model,
-        int? haricHekimId)
+    private async Task<(bool Basarili, string? KullaniciId, UygulamaKullanicisi? YeniKullanici, string? UretilenSifre)>
+        VeterinerKullaniciHazirlaAsync(
+            VeterinerHekimFormViewModel model,
+            int? haricHekimId)
     {
         if (model.HesapSecimModu == VeterinerHekimFormViewModel.ModYok)
         {
-            return (true, null, null);
+            return (true, null, null, null);
         }
 
         if (model.HesapSecimModu == VeterinerHekimFormViewModel.ModMevcut)
@@ -354,21 +526,21 @@ public class VeterinerHekimController : Controller
             if (string.IsNullOrWhiteSpace(temizKullaniciId))
             {
                 ModelState.AddModelError(nameof(model.KullaniciId), "Lütfen mevcut bir veteriner kullanıcısı seçiniz.");
-                return (false, null, null);
+                return (false, null, null, null);
             }
 
-            IdentityUser? secilenKullanici = await _kullaniciYoneticisi.FindByIdAsync(temizKullaniciId);
+            UygulamaKullanicisi? secilenKullanici = await _kullaniciYoneticisi.FindByIdAsync(temizKullaniciId);
             if (secilenKullanici == null)
             {
                 ModelState.AddModelError(nameof(model.KullaniciId), "Seçilen kullanıcı hesabı bulunamadı.");
-                return (false, null, null);
+                return (false, null, null, null);
             }
 
             bool veterinerRolundeMi = await _kullaniciYoneticisi.IsInRoleAsync(secilenKullanici, VeriBaslatici.RolVeteriner);
             if (!veterinerRolundeMi)
             {
                 ModelState.AddModelError(nameof(model.KullaniciId), "Seçilen kullanıcı hesabı 'Veteriner' rolüne sahip değildir.");
-                return (false, null, null);
+                return (false, null, null, null);
             }
 
             VeterinerHekim? mevcutEslesme = await _hekimServisi.KullaniciIdIleGetirAsync(temizKullaniciId);
@@ -377,30 +549,47 @@ public class VeterinerHekimController : Controller
                 ModelState.AddModelError(
                     nameof(model.KullaniciId),
                     $"Seçilen hesap zaten '{mevcutEslesme.AdSoyad}' adlı hekime bağlıdır.");
-                return (false, null, null);
+                return (false, null, null, null);
             }
 
-            return (true, secilenKullanici.Id, null);
+            return (true, secilenKullanici.Id, null, null);
         }
 
         if (model.HesapSecimModu == VeterinerHekimFormViewModel.ModYeni)
         {
             string yeniEposta = model.YeniVeterinerEposta?.Trim() ?? string.Empty;
-            string yeniParola = model.YeniVeterinerParola ?? string.Empty;
+            string yeniParola;
 
-            IdentityUser? ayniEpostaKullanici = await _kullaniciYoneticisi.FindByEmailAsync(yeniEposta);
+            if (model.RastgeleGucluSifreUret)
+            {
+                yeniParola = GucluSifreYardimcisi.RastgeleGucluSifreUret();
+            }
+            else
+            {
+                ServisSonucu sifreKontrol = GucluSifreYardimcisi.Dogrula(model.YeniVeterinerParola);
+                if (!sifreKontrol.Basarili)
+                {
+                    ModelState.AddModelError(nameof(model.YeniVeterinerParola), sifreKontrol.Mesaj);
+                    return (false, null, null, null);
+                }
+
+                yeniParola = model.YeniVeterinerParola!;
+            }
+
+            UygulamaKullanicisi? ayniEpostaKullanici = await _kullaniciYoneticisi.FindByEmailAsync(yeniEposta);
             if (ayniEpostaKullanici != null)
             {
                 ModelState.AddModelError(
                     nameof(model.YeniVeterinerEposta),
                     "Bu e-posta adresi ile kayıtlı bir kullanıcı zaten bulunmaktadır.");
-                return (false, null, null);
+                return (false, null, null, null);
             }
 
-            IdentityUser yeniKullanici = new IdentityUser
+            UygulamaKullanicisi yeniKullanici = new UygulamaKullanicisi
             {
                 UserName = yeniEposta,
                 Email = yeniEposta,
+                AdSoyad = model.AdSoyad,
                 EmailConfirmed = true
             };
 
@@ -412,7 +601,7 @@ public class VeterinerHekimController : Controller
                     ModelState.AddModelError(string.Empty, IdentityHatasiniTurkceyeCevir(hata));
                 }
 
-                return (false, null, null);
+                return (false, null, null, null);
             }
 
             if (!await _rolYoneticisi.RoleExistsAsync(VeriBaslatici.RolVeteriner))
@@ -422,7 +611,7 @@ public class VeterinerHekimController : Controller
                 {
                     await YeniKullaniciyiGeriAlAsync(yeniKullanici);
                     ModelState.AddModelError(string.Empty, "Veteriner rolü oluşturulamadığı için hesap kaydı iptal edildi.");
-                    return (false, null, null);
+                    return (false, null, null, null);
                 }
             }
 
@@ -431,18 +620,19 @@ public class VeterinerHekimController : Controller
             {
                 await YeniKullaniciyiGeriAlAsync(yeniKullanici);
                 ModelState.AddModelError(string.Empty, "Yeni hesaba Veteriner rolü atanamadığı için işlem geri alındı.");
-                return (false, null, null);
+                return (false, null, null, null);
             }
 
             _gunlukleyici.LogInformation("Yeni veteriner kullanici hesabi olusturuldu: {KullaniciId}", yeniKullanici.Id);
-            return (true, yeniKullanici.Id, yeniKullanici);
+            string? gosterilecekSifre = model.RastgeleGucluSifreUret ? yeniParola : null;
+            return (true, yeniKullanici.Id, yeniKullanici, gosterilecekSifre);
         }
 
         ModelState.AddModelError(nameof(model.HesapSecimModu), "Geçersiz hesap eşleştirme seçeneği.");
-        return (false, null, null);
+        return (false, null, null, null);
     }
 
-    private async Task YeniKullaniciyiGeriAlAsync(IdentityUser? yeniKullanici)
+    private async Task YeniKullaniciyiGeriAlAsync(UygulamaKullanicisi? yeniKullanici)
     {
         if (yeniKullanici == null)
         {
@@ -465,7 +655,7 @@ public class VeterinerHekimController : Controller
             return;
         }
 
-        IdentityUser? bagliKullanici = await _kullaniciYoneticisi.FindByIdAsync(mevcutKullaniciId);
+        UygulamaKullanicisi? bagliKullanici = await _kullaniciYoneticisi.FindByIdAsync(mevcutKullaniciId);
         model.BagliKullaniciEposta = bagliKullanici?.Email ?? bagliKullanici?.UserName;
     }
 
@@ -474,7 +664,7 @@ public class VeterinerHekimController : Controller
         List<Klinik> klinikler = await _klinikServisi.TumunuGetirAsync();
         model.Klinikler = KlinikSecenekleriniOlustur(klinikler, model.KlinikId);
 
-        IList<IdentityUser> veterinerKullanicilar = await _kullaniciYoneticisi.GetUsersInRoleAsync(VeriBaslatici.RolVeteriner);
+        IList<UygulamaKullanicisi> veterinerKullanicilar = await _kullaniciYoneticisi.GetUsersInRoleAsync(VeriBaslatici.RolVeteriner);
         List<VeterinerHekim> tumHekimler = await _hekimServisi.TumunuGetirAsync();
 
         HashSet<string> baskaHekimeBagliKullaniciIdler = tumHekimler
@@ -504,7 +694,7 @@ public class VeterinerHekimController : Controller
         }).ToList();
     }
 
-    private static void Temizle(VeterinerHekimFormViewModel model)
+    private void Temizle(VeterinerHekimFormViewModel model)
     {
         model.AdSoyad = model.AdSoyad?.Trim() ?? string.Empty;
         model.UzmanlikAlani = model.UzmanlikAlani?.Trim() ?? string.Empty;
@@ -515,6 +705,12 @@ public class VeterinerHekimController : Controller
         model.YeniVeterinerEposta = string.IsNullOrWhiteSpace(model.YeniVeterinerEposta)
             ? null
             : model.YeniVeterinerEposta.Trim();
+
+        if (model.HesapSecimModu == VeterinerHekimFormViewModel.ModYeni && model.RastgeleGucluSifreUret)
+        {
+            ModelState.Remove(nameof(model.YeniVeterinerParola));
+            ModelState.Remove(nameof(model.YeniVeterinerParolaTekrar));
+        }
     }
 
     private static string IdentityHatasiniTurkceyeCevir(IdentityError hata)
@@ -524,7 +720,7 @@ public class VeterinerHekimController : Controller
             "DuplicateEmail" or "DuplicateUserName" => "Bu e-posta adresi ile kayıtlı bir kullanıcı zaten bulunmaktadır.",
             "InvalidEmail" or "InvalidUserName" => "Geçersiz bir e-posta adresi girdiniz.",
             "PasswordTooShort" => "Parola belirlenen minimum uzunluktan kısa olamaz.",
-            _ => "Veteriner kullanıcı hesabı oluşturulurken beklenmeyen bir hata oluştu."
+            _ => "Veteriner kullanıcı hesabı işlenirken beklenmeyen bir hata oluştu."
         };
     }
 }

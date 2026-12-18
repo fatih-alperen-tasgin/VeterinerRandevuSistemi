@@ -99,15 +99,26 @@
                                 <input asp-for="YeniVeterinerEposta" class="form-control" autocomplete="off" placeholder="hekim@klinik.com" />
                                 <span asp-validation-for="YeniVeterinerEposta" class="text-danger small"></span>
                             </div>
-                            <div class="row g-3">
+                            <div class="form-check mb-3">
+                                <input asp-for="RastgeleGucluSifreUret" class="form-check-input" id="rastgeleGucluSifreUret" />
+                                <label asp-for="RastgeleGucluSifreUret" class="form-check-label" for="rastgeleGucluSifreUret"></label>
+                                <div class="form-text">İşaretliyse sistem 12 karakterli güçlü geçici şifre üretir ve kayıt sonrasında ekranda bir kez gösterir.</div>
+                            </div>
+                            <div id="elleYeniSifreAlanlari" class="row g-3">
                                 <div class="col-md-6">
                                     <label asp-for="YeniVeterinerParola" class="form-label"></label>
-                                    <input asp-for="YeniVeterinerParola" class="form-control" autocomplete="new-password" placeholder="En az 6 karakter" />
+                                    <div class="input-group vrs-sifre-kapsayici">
+                                        <input asp-for="YeniVeterinerParola" class="form-control" autocomplete="new-password" placeholder="En az 8 karakter (Büyük/küçük, rakam, özel)" />
+                                        <button type="button" class="btn btn-outline-secondary vrs-sifre-buton" data-vrs-sifre-degistir aria-pressed="false" aria-label="Şifreyi göster">Göster</button>
+                                    </div>
                                     <span asp-validation-for="YeniVeterinerParola" class="text-danger small"></span>
                                 </div>
                                 <div class="col-md-6">
                                     <label asp-for="YeniVeterinerParolaTekrar" class="form-label"></label>
-                                    <input asp-for="YeniVeterinerParolaTekrar" class="form-control" autocomplete="new-password" placeholder="Parolayı tekrar giriniz" />
+                                    <div class="input-group vrs-sifre-kapsayici">
+                                        <input asp-for="YeniVeterinerParolaTekrar" class="form-control" autocomplete="new-password" placeholder="Geçici şifreyi tekrar giriniz" />
+                                        <button type="button" class="btn btn-outline-secondary vrs-sifre-buton" data-vrs-sifre-degistir aria-pressed="false" aria-label="Şifreyi göster">Göster</button>
+                                    </div>
                                     <span asp-validation-for="YeniVeterinerParolaTekrar" class="text-danger small"></span>
                                 </div>
                             </div>
@@ -143,10 +154,27 @@
                 yeniAlan.querySelectorAll('input, select').forEach(function (eleman) {
                     eleman.disabled = !yeniGoster;
                 });
+
+                var rastgeleKutusu = document.getElementById('rastgeleGucluSifreUret');
+                var elleAlan = document.getElementById('elleYeniSifreAlanlari');
+                if (rastgeleKutusu && elleAlan) {
+                    var elleGoster = yeniGoster && !rastgeleKutusu.checked;
+                    elleAlan.classList.toggle('d-none', !elleGoster);
+                    elleAlan.querySelectorAll('input, button').forEach(function (eleman) {
+                        eleman.disabled = !elleGoster;
+                    });
+                    if (!elleGoster) {
+                        elleAlan.dispatchEvent(new CustomEvent('vrs-sifre-gizle', { bubbles: true }));
+                    }
+                }
             }
             document.querySelectorAll('.hesap-mod-secimi').forEach(function (radyo) {
                 radyo.addEventListener('change', alanlariGuncelle);
             });
+            var rastgeleKutusu = document.getElementById('rastgeleGucluSifreUret');
+            if (rastgeleKutusu) {
+                rastgeleKutusu.addEventListener('change', alanlariGuncelle);
+            }
             alanlariGuncelle();
         })();
     </script>

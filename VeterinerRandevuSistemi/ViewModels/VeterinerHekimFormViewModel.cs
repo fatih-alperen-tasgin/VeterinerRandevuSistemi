@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using VeterinerRandevuSistemi.Models;
+using VeterinerRandevuSistemi.Servisler;
 
 namespace VeterinerRandevuSistemi.ViewModels;
 
@@ -47,13 +48,16 @@ public class VeterinerHekimFormViewModel : IValidatableObject
     [Display(Name = "Yeni Veteriner E-posta")]
     public string? YeniVeterinerEposta { get; set; }
 
-    [StringLength(100, MinimumLength = 6, ErrorMessage = "Parola en az 6, en fazla 100 karakter olmalıdır.")]
+    [Display(Name = "Rastgele güçlü geçici şifre üret")]
+    public bool RastgeleGucluSifreUret { get; set; }
+
+    [StringLength(100, ErrorMessage = "Şifre en fazla 100 karakter olmalıdır.")]
     [DataType(DataType.Password)]
-    [Display(Name = "Yeni Veteriner Parola")]
+    [Display(Name = "Yeni Veteriner Geçici Şifre")]
     public string? YeniVeterinerParola { get; set; }
 
     [DataType(DataType.Password)]
-    [Display(Name = "Yeni Veteriner Parola Tekrar")]
+    [Display(Name = "Yeni Veteriner Geçici Şifre Tekrar")]
     public string? YeniVeterinerParolaTekrar { get; set; }
 
     public string? BagliKullaniciEposta { get; set; }
@@ -96,23 +100,27 @@ public class VeterinerHekimFormViewModel : IValidatableObject
                     [nameof(YeniVeterinerEposta)]);
             }
 
-            if (string.IsNullOrEmpty(YeniVeterinerParola) || YeniVeterinerParola.Length < 6)
+            if (RastgeleGucluSifreUret)
             {
-                yield return new ValidationResult(
-                    "Yeni veteriner hesabı için parola en az 6 karakter olmalıdır.",
-                    [nameof(YeniVeterinerParola)]);
+                yield break;
+            }
+
+            ServisSonucu sifreKontrol = GucluSifreYardimcisi.Dogrula(YeniVeterinerParola);
+            if (!sifreKontrol.Basarili)
+            {
+                yield return new ValidationResult(sifreKontrol.Mesaj, [nameof(YeniVeterinerParola)]);
             }
 
             if (string.IsNullOrEmpty(YeniVeterinerParolaTekrar))
             {
                 yield return new ValidationResult(
-                    "Parola tekrarı zorunludur.",
+                    "Geçici şifre tekrarı zorunludur.",
                     [nameof(YeniVeterinerParolaTekrar)]);
             }
             else if (!string.Equals(YeniVeterinerParola, YeniVeterinerParolaTekrar, StringComparison.Ordinal))
             {
                 yield return new ValidationResult(
-                    "Parolalar birbiriyle eşleşmiyor.",
+                    "Şifreler birbiriyle eşleşmiyor.",
                     [nameof(YeniVeterinerParolaTekrar)]);
             }
         }
@@ -124,6 +132,8 @@ public class VeterinerHekimListeSatiriViewModel
     public VeterinerHekim Hekim { get; set; } = null!;
 
     public string? BagliKullaniciEposta { get; set; }
+
+    public bool SifreTanimliMi { get; set; }
 }
 
 public class VeterinerHekimListeViewModel
@@ -135,4 +145,55 @@ public class VeterinerHekimListeViewModel
     public List<SelectListItem> Klinikler { get; set; } = new();
 
     public List<VeterinerHekimListeSatiriViewModel> Hekimler { get; set; } = new();
+}
+
+public class VeterinerHekimSifreBelirleViewModel : IValidatableObject
+{
+    [Range(1, int.MaxValue, ErrorMessage = "Geçersiz veteriner hekim kimliği.")]
+    public int HekimId { get; set; }
+
+    public string HekimAdSoyad { get; set; } = string.Empty;
+
+    public string BagliKullaniciEposta { get; set; } = string.Empty;
+
+    public bool MevcutSifreVarMi { get; set; }
+
+    [Display(Name = "Rastgele güçlü geçici şifre üret")]
+    public bool RastgeleSifreUret { get; set; } = true;
+
+    [StringLength(100, ErrorMessage = "Şifre en fazla 100 karakter olmalıdır.")]
+    [DataType(DataType.Password)]
+    [Display(Name = "Yeni Geçici Şifre")]
+    public string? YeniSifre { get; set; }
+
+    [DataType(DataType.Password)]
+    [Display(Name = "Yeni Geçici Şifre Tekrar")]
+    public string? YeniSifreTekrar { get; set; }
+
+    public bool IslemBasariliMi { get; set; }
+
+    public string? AtananGeciciSifre { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext dogrulamaBaglami)
+    {
+        if (RastgeleSifreUret)
+        {
+            yield break;
+        }
+
+        ServisSonucu sifreKontrol = GucluSifreYardimcisi.Dogrula(YeniSifre);
+        if (!sifreKontrol.Basarili)
+        {
+            yield return new ValidationResult(sifreKontrol.Mesaj, [nameof(YeniSifre)]);
+        }
+
+        if (string.IsNullOrEmpty(YeniSifreTekrar))
+        {
+            yield return new ValidationResult("Yeni geçici şifre tekrarı zorunludur.", [nameof(YeniSifreTekrar)]);
+        }
+        else if (!string.Equals(YeniSifre, YeniSifreTekrar, StringComparison.Ordinal))
+        {
+            yield return new ValidationResult("Şifreler birbiriyle eşleşmiyor.", [nameof(YeniSifreTekrar)]);
+        }
+    }
 }

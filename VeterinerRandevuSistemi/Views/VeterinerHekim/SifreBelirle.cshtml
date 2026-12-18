@@ -1,0 +1,121 @@
+@model VeterinerHekimSifreBelirleViewModel
+@{
+    ViewData["Title"] = "Hekim Hesabı Şifre Belirle / Sıfırla";
+}
+
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <div class="vrs-sayfa-baslik">
+            <div>
+                <h1 class="h3 mb-1">Hekim Hesabı Şifre İşlemi</h1>
+                <p class="vrs-sayfa-alt-metin">Bağlı veteriner hekim kullanıcı hesabı için geçici güçlü şifre tanımlayın veya sıfırlayın.</p>
+            </div>
+            <a asp-action="Index" class="btn btn-outline-secondary">Veteriner Hekimler</a>
+        </div>
+
+        <div class="card vrs-kart vrs-form-kart">
+            <div class="card-body p-4">
+                <dl class="row vrs-detay-listesi mb-4">
+                    <dt class="col-sm-4">Veteriner Hekim</dt>
+                    <dd class="col-sm-8 fw-semibold">@Model.HekimAdSoyad</dd>
+
+                    <dt class="col-sm-4">Bağlı Kullanıcı Hesabı</dt>
+                    <dd class="col-sm-8">@Model.BagliKullaniciEposta</dd>
+
+                    <dt class="col-sm-4 mb-0">Mevcut Şifre Durumu</dt>
+                    <dd class="col-sm-8 mb-0">
+                        @if (Model.MevcutSifreVarMi)
+                        {
+                            <span class="vrs-durum-rozet vrs-durum-basari">Şifre Tanımlı</span>
+                        }
+                        else
+                        {
+                            <span class="vrs-durum-rozet vrs-durum-notr">Şifre Belirlenmemiş</span>
+                        }
+                    </dd>
+                </dl>
+
+                @if (Model.IslemBasariliMi && !string.IsNullOrWhiteSpace(Model.AtananGeciciSifre))
+                {
+                    <div class="alert alert-success vrs-uyari mb-4" role="status" aria-live="polite" data-vrs-tek-seferlik-sifre-sonuc>
+                        <div class="fw-semibold mb-2">Geçici şifre başarıyla tanımlandı.</div>
+                        <p class="mb-2 small">
+                            Bu şifre yalnızca bu ekranda bir kez gösterilir; sayfayı kapattığınızda veya yenilediğinizde tekrar görüntülenmez.
+                        </p>
+                        <div class="bg-white border rounded px-3 py-2 d-inline-block">
+                            <code class="fs-5 text-dark user-select-all">@Model.AtananGeciciSifre</code>
+                        </div>
+                    </div>
+
+                    <div class="vrs-form-alt-islem">
+                        <a asp-action="Index" class="btn btn-primary">Veteriner Hekimler Listesine Dön</a>
+                    </div>
+                }
+                else
+                {
+                    <form asp-action="SifreBelirle" asp-route-id="@Model.HekimId" method="post" novalidate data-vrs-gonderim-metni="Kaydediliyor...">
+                        <input type="hidden" asp-for="HekimId" />
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger vrs-uyari vrs-uyari-hata" role="alert"></div>
+
+                        <div class="form-check mb-3">
+                            <input asp-for="RastgeleSifreUret" class="form-check-input" id="sifreBelirleRastgele" />
+                            <label asp-for="RastgeleSifreUret" class="form-check-label fw-medium" for="sifreBelirleRastgele"></label>
+                            <div class="form-text">
+                                İşaretliyse kriptografik olarak güvenli 12 karakterli şifre üretilir. Kaldırırsanız en az 8 karakterli (büyük harf, küçük harf, rakam ve özel karakter içeren) bir şifre belirleyebilirsiniz.
+                            </div>
+                        </div>
+
+                        <div id="sifreBelirleElleAlan" class="row g-3 mb-4 @(Model.RastgeleSifreUret ? "d-none" : "")">
+                            <div class="col-md-6">
+                                <label asp-for="YeniSifre" class="form-label"></label>
+                                <div class="input-group vrs-sifre-kapsayici">
+                                    <input asp-for="YeniSifre" class="form-control" autocomplete="new-password" disabled="@(Model.RastgeleSifreUret ? "disabled" : null)" placeholder="Örn: En az 8 karakter güçlü şifre" />
+                                    <button type="button" class="btn btn-outline-secondary vrs-sifre-buton" data-vrs-sifre-degistir disabled="@(Model.RastgeleSifreUret ? "disabled" : null)" aria-pressed="false" aria-label="Şifreyi göster">Göster</button>
+                                </div>
+                                <span asp-validation-for="YeniSifre" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="YeniSifreTekrar" class="form-label"></label>
+                                <div class="input-group vrs-sifre-kapsayici">
+                                    <input asp-for="YeniSifreTekrar" class="form-control" autocomplete="new-password" disabled="@(Model.RastgeleSifreUret ? "disabled" : null)" placeholder="Geçici şifreyi tekrar giriniz" />
+                                    <button type="button" class="btn btn-outline-secondary vrs-sifre-buton" data-vrs-sifre-degistir disabled="@(Model.RastgeleSifreUret ? "disabled" : null)" aria-pressed="false" aria-label="Şifreyi göster">Göster</button>
+                                </div>
+                                <span asp-validation-for="YeniSifreTekrar" class="text-danger small"></span>
+                            </div>
+                        </div>
+
+                        <div class="vrs-form-alt-islem">
+                            <a asp-action="Index" class="btn btn-outline-secondary">İptal</a>
+                            <button type="submit" class="btn btn-primary">Şifreyi Kaydet</button>
+                        </div>
+                    </form>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            var kutu = document.getElementById('sifreBelirleRastgele');
+            var elleAlan = document.getElementById('sifreBelirleElleAlan');
+            if (!kutu || !elleAlan) {
+                return;
+            }
+            function guncelle() {
+                var elleGoster = !kutu.checked;
+                elleAlan.classList.toggle('d-none', !elleGoster);
+                elleAlan.querySelectorAll('input, button').forEach(function (eleman) {
+                    eleman.disabled = !elleGoster;
+                });
+                if (!elleGoster) {
+                    elleAlan.dispatchEvent(new CustomEvent('vrs-sifre-gizle', { bubbles: true }));
+                }
+            }
+            kutu.addEventListener('change', guncelle);
+            guncelle();
+        })();
+    </script>
+}

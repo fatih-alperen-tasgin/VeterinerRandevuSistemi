@@ -2,6 +2,8 @@
 @{
     ViewData["Title"] = "Veteriner Hekimler";
     int hekimSayisi = Model.Hekimler?.Count ?? 0;
+    string? tekSeferlikSifreEposta = TempData["TekSeferlikSifreEposta"] as string;
+    string? tekSeferlikSifreDegeri = TempData["TekSeferlikSifreDegeri"] as string;
 }
 
 <div class="vrs-sayfa-baslik">
@@ -14,6 +16,19 @@
     </div>
     <a asp-action="Olustur" class="btn btn-primary">+ Yeni Hekim Ekle</a>
 </div>
+
+@if (!string.IsNullOrWhiteSpace(tekSeferlikSifreDegeri))
+{
+    <div class="alert alert-warning vrs-uyari vrs-uyari-uyari mb-4" role="status" aria-live="polite" data-vrs-tek-seferlik-sifre-karti>
+        <div class="fw-semibold mb-1">Tek Seferlik Geçici Şifre Oluşturuldu</div>
+        <p class="mb-2 small">
+            <strong>@tekSeferlikSifreEposta</strong> hesabı için üretilen geçici şifre yalnızca bu ekranda bir kez gösterilir; sayfayı yenilediğinizde tekrar görüntülenmez.
+        </p>
+        <div class="d-inline-block bg-white border rounded px-3 py-2">
+            <code class="fs-6 text-dark user-select-all">@tekSeferlikSifreDegeri</code>
+        </div>
+    </div>
+}
 
 <form asp-action="Index" method="get" class="card vrs-filtre-kart mb-4" aria-label="Veteriner hekimleri filtreleme">
     <div class="card-body">
@@ -90,7 +105,17 @@ else
                             <td>
                                 @if (!string.IsNullOrWhiteSpace(satir.BagliKullaniciEposta))
                                 {
-                                    <span class="vrs-durum-rozet vrs-durum-basari">@satir.BagliKullaniciEposta</span>
+                                    <div class="d-flex flex-column align-items-start gap-1">
+                                        <span class="vrs-durum-rozet vrs-durum-basari">@satir.BagliKullaniciEposta</span>
+                                        @if (satir.SifreTanimliMi)
+                                        {
+                                            <span class="small text-muted">Şifre Tanımlı</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="small text-danger fw-medium">Şifre Belirlenmemiş</span>
+                                        }
+                                    </div>
                                 }
                                 else
                                 {
@@ -99,6 +124,10 @@ else
                             </td>
                             <td class="text-end">
                                 <div class="vrs-islem-grubu">
+                                    @if (!string.IsNullOrWhiteSpace(satir.BagliKullaniciEposta))
+                                    {
+                                        <a asp-action="SifreBelirle" asp-route-id="@satir.Hekim.Id" class="btn btn-sm btn-outline-secondary">Şifre Belirle / Sıfırla</a>
+                                    }
                                     <a asp-action="Duzenle" asp-route-id="@satir.Hekim.Id" class="btn btn-sm btn-outline-primary">Düzenle</a>
                                     <a asp-action="Sil" asp-route-id="@satir.Hekim.Id" class="btn btn-sm btn-outline-danger">Sil</a>
                                 </div>

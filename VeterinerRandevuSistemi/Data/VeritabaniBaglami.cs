@@ -5,7 +5,7 @@ using VeterinerRandevuSistemi.Models;
 
 namespace VeterinerRandevuSistemi.Data;
 
-public class VeritabaniBaglami : IdentityDbContext<IdentityUser>
+public class VeritabaniBaglami : IdentityDbContext<UygulamaKullanicisi>
 {
     public VeritabaniBaglami(DbContextOptions<VeritabaniBaglami> secenekler)
         : base(secenekler)
@@ -28,6 +28,11 @@ public class VeritabaniBaglami : IdentityDbContext<IdentityUser>
     {
         ArgumentNullException.ThrowIfNull(modelOlusturucu);
         base.OnModelCreating(modelOlusturucu);
+
+        modelOlusturucu.Entity<UygulamaKullanicisi>(varlik =>
+        {
+            varlik.Property(k => k.AdSoyad).HasMaxLength(120);
+        });
 
         modelOlusturucu.Entity<Klinik>(varlik =>
         {

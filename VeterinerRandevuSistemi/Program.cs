@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using VeterinerRandevuSistemi.Data;
 using VeterinerRandevuSistemi.DTO;
 using VeterinerRandevuSistemi.Mcp;
+using VeterinerRandevuSistemi.Models;
 using VeterinerRandevuSistemi.Servisler;
 
 WebApplicationBuilder olusturucu = WebApplication.CreateBuilder(args);
@@ -19,7 +20,7 @@ olusturucu.Services.AddDbContext<VeritabaniBaglami>(secenekler =>
     secenekler.UseSqlite(baglantiDizesi.Trim()));
 
 olusturucu.Services
-    .AddIdentity<IdentityUser, IdentityRole>(secenekler =>
+    .AddIdentity<UygulamaKullanicisi, IdentityRole>(secenekler =>
     {
         secenekler.Password.RequireDigit = false;
         secenekler.Password.RequireLowercase = false;
@@ -104,6 +105,8 @@ olusturucu.Services.AddScoped<IMcpKimlikBaglami, McpKimlikBaglami>();
 olusturucu.Services.AddScoped<IMcpSorguServisi, McpSorguServisi>();
 olusturucu.Services.AddScoped<IMcpIslemServisi, McpIslemServisi>();
 olusturucu.Services.AddScoped<IAsistanServisi, AsistanServisi>();
+olusturucu.Services.AddScoped<IKullaniciGorunenAdServisi, KullaniciGorunenAdServisi>();
+olusturucu.Services.AddScoped<IEpostaGonderici, EpostaGondericiServisi>();
 olusturucu.Services.AddScoped<McpOkumaAraclari>();
 olusturucu.Services.AddScoped<McpYazmaAraclari>();
 

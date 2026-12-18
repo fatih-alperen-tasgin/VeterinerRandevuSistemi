@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using VeterinerRandevuSistemi.Models;
@@ -31,6 +32,10 @@ public static class VeriBaslatici
     private const int RandevuMuayeneNotuEnCokUzunluk = 1000;
     private const int RandevuTalepAciklamaEnCokUzunluk = 500;
 
+    private static readonly NormalizeMetinKarsilastirici MetinKarsilastirici = new();
+    private static readonly NormalizeIdAdKarsilastirici IdAdKarsilastirici = new();
+    private static readonly NormalizeCiftMetinKarsilastirici CiftMetinKarsilastirici = new();
+
     public static async Task BaslatAsync(
         IServiceProvider hizmetSaglayici,
         IConfiguration yapilandirma,
@@ -45,7 +50,7 @@ public static class VeriBaslatici
 
         VeritabaniBaglami baglam = hizmetler.GetRequiredService<VeritabaniBaglami>();
         RoleManager<IdentityRole> rolYoneticisi = hizmetler.GetRequiredService<RoleManager<IdentityRole>>();
-        UserManager<IdentityUser> kullaniciYoneticisi = hizmetler.GetRequiredService<UserManager<IdentityUser>>();
+        UserManager<UygulamaKullanicisi> kullaniciYoneticisi = hizmetler.GetRequiredService<UserManager<UygulamaKullanicisi>>();
 
         await baglam.Database.MigrateAsync();
         await RolleriOlusturAsync(rolYoneticisi, gunlukleyici);
@@ -74,7 +79,7 @@ public static class VeriBaslatici
     }
 
     private static async Task YoneticiHesabiOlusturAsync(
-        UserManager<IdentityUser> kullaniciYoneticisi,
+        UserManager<UygulamaKullanicisi> kullaniciYoneticisi,
         IConfiguration yapilandirma,
         ILogger gunlukleyici)
     {
@@ -90,13 +95,14 @@ public static class VeriBaslatici
             return;
         }
 
-        IdentityUser? mevcutYonetici = await kullaniciYoneticisi.FindByEmailAsync(yoneticiEposta);
+        UygulamaKullanicisi? mevcutYonetici = await kullaniciYoneticisi.FindByEmailAsync(yoneticiEposta);
         if (mevcutYonetici == null)
         {
-            IdentityUser yeniYonetici = new IdentityUser
+            UygulamaKullanicisi yeniYonetici = new UygulamaKullanicisi
             {
                 UserName = yoneticiEposta,
                 Email = yoneticiEposta,
+                AdSoyad = "Sistem Yöneticisi",
                 EmailConfirmed = true
             };
 
@@ -124,11 +130,13 @@ public static class VeriBaslatici
 
     private static async Task OrnekVerileriYukleAsync(
         VeritabaniBaglami baglam,
-        UserManager<IdentityUser> kullaniciYoneticisi,
+        UserManager<UygulamaKullanicisi> kullaniciYoneticisi,
         IConfiguration yapilandirma,
         ILogger gunlukleyici)
     {
-        // Her katman kendi dogal anahtariyla kontrol edildigi icin kismi veya bos DB'de guvenle tekrar calisir.
+        // Yabanci anahtar baglarini korumak icin once mevcut mukerrer kayitlar ustten alta tekillestirilir.
+        await MukerrerKayitlariTekillestirAsync(baglam, gunlukleyici);
+
         Dictionary<string, string> kullaniciKimlikleri = await OrnekKullanicilariOlusturAsync(
             kullaniciYoneticisi,
             yapilandirma,
@@ -171,27 +179,486 @@ public static class VeriBaslatici
         await OrnekRandevulariYukleAsync(baglam, klinikler, hizmetler, hekimler, hayvanlar, gunlukleyici);
     }
 
+    private static async Task MukerrerKayitlariTekillestirAsync(
+        VeritabaniBaglami baglam,
+        ILogger gunlukleyici)
+    {
+        await KlinikleriTekillestirAsync(baglam, gunlukleyici);
+        await HizmetleriTekillestirAsync(baglam, gunlukleyici);
+        await VeterinerHekimleriTekillestirAsync(baglam, gunlukleyici);
+        await EvcilHayvanlariTekillestirAsync(baglam, gunlukleyici);
+        await AsiKayitlariniTekillestirAsync(baglam, gunlukleyici);
+        await RandevulariTekillestirAsync(baglam, gunlukleyici);
+    }
+
+    private static async Task KlinikleriTekillestirAsync(VeritabaniBaglami baglam, ILogger gunlukleyici)
+    {
+        List<Klinik> klinikler = await baglam.Klinikler.OrderBy(k => k.Id).ToListAsync();
+        if (klinikler.Count < 2)
+        {
+            return;
+        }
+
+        List<IGrouping<string, Klinik>> gruplar = klinikler
+            .Where(k => !string.IsNullOrWhiteSpace(k.Ad))
+            .GroupBy(k => AnahtarNormalizeEt(k.Ad))
+            .Where(g => g.Count() > 1)
+            .ToList();
+
+        if (gruplar.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<int, int> klinikYonlendirmeHaritasi = new Dictionary<int, int>();
+        List<Klinik> silinecekler = new List<Klinik>();
+
+        foreach (IGrouping<string, Klinik> grup in gruplar)
+        {
+            Klinik anaKlinik = grup.First();
+            foreach (Klinik kopya in grup.Skip(1))
+            {
+                if (string.IsNullOrWhiteSpace(anaKlinik.Adres) && !string.IsNullOrWhiteSpace(kopya.Adres))
+                {
+                    anaKlinik.Adres = kopya.Adres;
+                }
+
+                if (string.IsNullOrWhiteSpace(anaKlinik.Telefon) && !string.IsNullOrWhiteSpace(kopya.Telefon))
+                {
+                    anaKlinik.Telefon = kopya.Telefon;
+                }
+
+                klinikYonlendirmeHaritasi[kopya.Id] = anaKlinik.Id;
+                silinecekler.Add(kopya);
+            }
+        }
+
+        if (silinecekler.Count == 0)
+        {
+            return;
+        }
+
+        HashSet<int> kopyaKlinikIdleri = klinikYonlendirmeHaritasi.Keys.ToHashSet();
+
+        // Restrict yabanci anahtar hatasini onlemek icin once tum alt kayitlar ana klinige tasinir.
+        List<Hizmet> tasinacakHizmetler = await baglam.Hizmetler
+            .Where(h => kopyaKlinikIdleri.Contains(h.KlinikId))
+            .ToListAsync();
+        foreach (Hizmet hizmet in tasinacakHizmetler)
+        {
+            hizmet.KlinikId = klinikYonlendirmeHaritasi[hizmet.KlinikId];
+        }
+
+        List<VeterinerHekim> tasinacakHekimler = await baglam.VeterinerHekimler
+            .Where(v => kopyaKlinikIdleri.Contains(v.KlinikId))
+            .ToListAsync();
+        foreach (VeterinerHekim hekim in tasinacakHekimler)
+        {
+            hekim.KlinikId = klinikYonlendirmeHaritasi[hekim.KlinikId];
+        }
+
+        List<Randevu> tasinacakRandevular = await baglam.Randevular
+            .Where(r => kopyaKlinikIdleri.Contains(r.KlinikId))
+            .ToListAsync();
+        foreach (Randevu randevu in tasinacakRandevular)
+        {
+            randevu.KlinikId = klinikYonlendirmeHaritasi[randevu.KlinikId];
+        }
+
+        await baglam.SaveChangesAsync();
+
+        baglam.Klinikler.RemoveRange(silinecekler);
+        await baglam.SaveChangesAsync();
+
+        gunlukleyici.LogInformation("{Adet} mukerrer klinik kaydi tekillestirildi.", silinecekler.Count);
+    }
+
+    private static async Task HizmetleriTekillestirAsync(VeritabaniBaglami baglam, ILogger gunlukleyici)
+    {
+        List<Hizmet> hizmetler = await baglam.Hizmetler.OrderBy(h => h.Id).ToListAsync();
+        if (hizmetler.Count < 2)
+        {
+            return;
+        }
+
+        List<IGrouping<(int KlinikId, string AdAnahtari), Hizmet>> gruplar = hizmetler
+            .Where(h => h.KlinikId > 0 && !string.IsNullOrWhiteSpace(h.Ad))
+            .GroupBy(h => (h.KlinikId, AnahtarNormalizeEt(h.Ad)))
+            .Where(g => g.Count() > 1)
+            .ToList();
+
+        if (gruplar.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<int, int> hizmetYonlendirmeHaritasi = new Dictionary<int, int>();
+        List<Hizmet> silinecekler = new List<Hizmet>();
+
+        foreach (IGrouping<(int KlinikId, string AdAnahtari), Hizmet> grup in gruplar)
+        {
+            Hizmet anaHizmet = grup.First();
+            foreach (Hizmet kopya in grup.Skip(1))
+            {
+                if (string.IsNullOrWhiteSpace(anaHizmet.Aciklama) && !string.IsNullOrWhiteSpace(kopya.Aciklama))
+                {
+                    anaHizmet.Aciklama = kopya.Aciklama;
+                }
+
+                hizmetYonlendirmeHaritasi[kopya.Id] = anaHizmet.Id;
+                silinecekler.Add(kopya);
+            }
+        }
+
+        if (silinecekler.Count == 0)
+        {
+            return;
+        }
+
+        HashSet<int> kopyaHizmetIdleri = hizmetYonlendirmeHaritasi.Keys.ToHashSet();
+
+        List<Randevu> tasinacakRandevular = await baglam.Randevular
+            .Where(r =>
+                kopyaHizmetIdleri.Contains(r.HizmetId) ||
+                (r.TalepEdilenHizmetId.HasValue && kopyaHizmetIdleri.Contains(r.TalepEdilenHizmetId.Value)))
+            .ToListAsync();
+
+        foreach (Randevu randevu in tasinacakRandevular)
+        {
+            if (hizmetYonlendirmeHaritasi.TryGetValue(randevu.HizmetId, out int yeniHizmetId))
+            {
+                randevu.HizmetId = yeniHizmetId;
+            }
+
+            if (randevu.TalepEdilenHizmetId.HasValue &&
+                hizmetYonlendirmeHaritasi.TryGetValue(randevu.TalepEdilenHizmetId.Value, out int yeniTalepHizmetId))
+            {
+                randevu.TalepEdilenHizmetId = yeniTalepHizmetId;
+            }
+        }
+
+        await baglam.SaveChangesAsync();
+
+        baglam.Hizmetler.RemoveRange(silinecekler);
+        await baglam.SaveChangesAsync();
+
+        gunlukleyici.LogInformation("{Adet} mukerrer hizmet kaydi tekillestirildi.", silinecekler.Count);
+    }
+
+    private static async Task VeterinerHekimleriTekillestirAsync(VeritabaniBaglami baglam, ILogger gunlukleyici)
+    {
+        List<VeterinerHekim> hekimler = await baglam.VeterinerHekimler.OrderBy(v => v.Id).ToListAsync();
+        if (hekimler.Count < 2)
+        {
+            return;
+        }
+
+        List<IGrouping<(int KlinikId, string AdAnahtari), VeterinerHekim>> gruplar = hekimler
+            .Where(v => v.KlinikId > 0 && !string.IsNullOrWhiteSpace(v.AdSoyad))
+            .GroupBy(v => (v.KlinikId, AnahtarNormalizeEt(v.AdSoyad)))
+            .Where(g => g.Count() > 1)
+            .ToList();
+
+        if (gruplar.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<int, int> hekimYonlendirmeHaritasi = new Dictionary<int, int>();
+        List<VeterinerHekim> silinecekler = new List<VeterinerHekim>();
+
+        foreach (IGrouping<(int KlinikId, string AdAnahtari), VeterinerHekim> grup in gruplar)
+        {
+            // Kullanici hesabi bagli kayit korunarak oturum/rol iliskisinin kopmasi engellenir.
+            List<VeterinerHekim> sirali = grup
+                .OrderByDescending(v => !string.IsNullOrWhiteSpace(v.KullaniciId))
+                .ThenBy(v => v.Id)
+                .ToList();
+
+            VeterinerHekim anaHekim = sirali[0];
+            foreach (VeterinerHekim kopya in sirali.Skip(1))
+            {
+                if (string.IsNullOrWhiteSpace(anaHekim.KullaniciId) && !string.IsNullOrWhiteSpace(kopya.KullaniciId))
+                {
+                    anaHekim.KullaniciId = kopya.KullaniciId;
+                    kopya.KullaniciId = null;
+                }
+
+                hekimYonlendirmeHaritasi[kopya.Id] = anaHekim.Id;
+                silinecekler.Add(kopya);
+            }
+        }
+
+        if (silinecekler.Count == 0)
+        {
+            return;
+        }
+
+        HashSet<int> kopyaHekimIdleri = hekimYonlendirmeHaritasi.Keys.ToHashSet();
+
+        List<Randevu> tasinacakRandevular = await baglam.Randevular
+            .Where(r =>
+                kopyaHekimIdleri.Contains(r.VeterinerHekimId) ||
+                (r.TalepEdilenVeterinerHekimId.HasValue && kopyaHekimIdleri.Contains(r.TalepEdilenVeterinerHekimId.Value)))
+            .ToListAsync();
+
+        foreach (Randevu randevu in tasinacakRandevular)
+        {
+            if (hekimYonlendirmeHaritasi.TryGetValue(randevu.VeterinerHekimId, out int yeniHekimId))
+            {
+                randevu.VeterinerHekimId = yeniHekimId;
+            }
+
+            if (randevu.TalepEdilenVeterinerHekimId.HasValue &&
+                hekimYonlendirmeHaritasi.TryGetValue(randevu.TalepEdilenVeterinerHekimId.Value, out int yeniTalepHekimId))
+            {
+                randevu.TalepEdilenVeterinerHekimId = yeniTalepHekimId;
+            }
+        }
+
+        await baglam.SaveChangesAsync();
+
+        baglam.VeterinerHekimler.RemoveRange(silinecekler);
+        await baglam.SaveChangesAsync();
+
+        gunlukleyici.LogInformation("{Adet} mukerrer veteriner hekim kaydi tekillestirildi.", silinecekler.Count);
+    }
+
+    private static async Task EvcilHayvanlariTekillestirAsync(VeritabaniBaglami baglam, ILogger gunlukleyici)
+    {
+        List<EvcilHayvan> hayvanlar = await baglam.EvcilHayvanlar.OrderBy(e => e.Id).ToListAsync();
+        if (hayvanlar.Count < 2)
+        {
+            return;
+        }
+
+        List<IGrouping<(string SahipId, string AdAnahtari), EvcilHayvan>> gruplar = hayvanlar
+            .Where(e => !string.IsNullOrWhiteSpace(e.SahipKullaniciId) && !string.IsNullOrWhiteSpace(e.Ad))
+            .GroupBy(e => (e.SahipKullaniciId.Trim(), AnahtarNormalizeEt(e.Ad)))
+            .Where(g => g.Count() > 1)
+            .ToList();
+
+        if (gruplar.Count == 0)
+        {
+            return;
+        }
+
+        Dictionary<int, int> hayvanYonlendirmeHaritasi = new Dictionary<int, int>();
+        List<EvcilHayvan> silinecekler = new List<EvcilHayvan>();
+
+        foreach (IGrouping<(string SahipId, string AdAnahtari), EvcilHayvan> grup in gruplar)
+        {
+            EvcilHayvan anaHayvan = grup.First();
+            foreach (EvcilHayvan kopya in grup.Skip(1))
+            {
+                if (string.IsNullOrWhiteSpace(anaHayvan.Irk) && !string.IsNullOrWhiteSpace(kopya.Irk))
+                {
+                    anaHayvan.Irk = kopya.Irk;
+                }
+
+                if (!anaHayvan.DogumTarihi.HasValue && kopya.DogumTarihi.HasValue)
+                {
+                    anaHayvan.DogumTarihi = kopya.DogumTarihi;
+                }
+
+                if (!anaHayvan.KiloKg.HasValue && kopya.KiloKg.HasValue)
+                {
+                    anaHayvan.KiloKg = kopya.KiloKg;
+                }
+
+                if (string.IsNullOrWhiteSpace(anaHayvan.FotografYolu) && !string.IsNullOrWhiteSpace(kopya.FotografYolu))
+                {
+                    anaHayvan.FotografYolu = kopya.FotografYolu;
+                }
+
+                hayvanYonlendirmeHaritasi[kopya.Id] = anaHayvan.Id;
+                silinecekler.Add(kopya);
+            }
+        }
+
+        if (silinecekler.Count == 0)
+        {
+            return;
+        }
+
+        HashSet<int> kopyaHayvanIdleri = hayvanYonlendirmeHaritasi.Keys.ToHashSet();
+
+        // Cascade silme ile alt asi ve randevu verilerinin kaybolmamasi icin once ana hayvana tasinir.
+        List<AsiKaydi> tasinacakAsilar = await baglam.AsiKayitlari
+            .Where(a => kopyaHayvanIdleri.Contains(a.EvcilHayvanId))
+            .ToListAsync();
+        foreach (AsiKaydi asi in tasinacakAsilar)
+        {
+            asi.EvcilHayvanId = hayvanYonlendirmeHaritasi[asi.EvcilHayvanId];
+        }
+
+        List<Randevu> tasinacakRandevular = await baglam.Randevular
+            .Where(r => kopyaHayvanIdleri.Contains(r.EvcilHayvanId))
+            .ToListAsync();
+        foreach (Randevu randevu in tasinacakRandevular)
+        {
+            randevu.EvcilHayvanId = hayvanYonlendirmeHaritasi[randevu.EvcilHayvanId];
+        }
+
+        await baglam.SaveChangesAsync();
+
+        baglam.EvcilHayvanlar.RemoveRange(silinecekler);
+        await baglam.SaveChangesAsync();
+
+        gunlukleyici.LogInformation("{Adet} mukerrer evcil hayvan kaydi tekillestirildi.", silinecekler.Count);
+    }
+
+    private static async Task AsiKayitlariniTekillestirAsync(VeritabaniBaglami baglam, ILogger gunlukleyici)
+    {
+        List<AsiKaydi> asilar = await baglam.AsiKayitlari.OrderBy(a => a.Id).ToListAsync();
+        if (asilar.Count < 2)
+        {
+            return;
+        }
+
+        List<IGrouping<(int EvcilHayvanId, string AsiAnahtari, DateOnly YapilmaTarihi), AsiKaydi>> gruplar = asilar
+            .Where(a => a.EvcilHayvanId > 0 && !string.IsNullOrWhiteSpace(a.AsiAdi))
+            .GroupBy(a => (a.EvcilHayvanId, AnahtarNormalizeEt(a.AsiAdi), a.YapilmaTarihi))
+            .Where(g => g.Count() > 1)
+            .ToList();
+
+        if (gruplar.Count == 0)
+        {
+            return;
+        }
+
+        List<AsiKaydi> silinecekler = new List<AsiKaydi>();
+
+        foreach (IGrouping<(int EvcilHayvanId, string AsiAnahtari, DateOnly YapilmaTarihi), AsiKaydi> grup in gruplar)
+        {
+            List<AsiKaydi> sirali = grup
+                .OrderByDescending(a => !string.IsNullOrWhiteSpace(a.Notlar))
+                .ThenBy(a => a.Id)
+                .ToList();
+
+            AsiKaydi anaAsi = sirali[0];
+            foreach (AsiKaydi kopya in sirali.Skip(1))
+            {
+                if (string.IsNullOrWhiteSpace(anaAsi.Notlar) && !string.IsNullOrWhiteSpace(kopya.Notlar))
+                {
+                    anaAsi.Notlar = kopya.Notlar;
+                }
+
+                if (!anaAsi.SonrakiDozTarihi.HasValue && kopya.SonrakiDozTarihi.HasValue)
+                {
+                    anaAsi.SonrakiDozTarihi = kopya.SonrakiDozTarihi;
+                }
+
+                silinecekler.Add(kopya);
+            }
+        }
+
+        if (silinecekler.Count == 0)
+        {
+            return;
+        }
+
+        baglam.AsiKayitlari.RemoveRange(silinecekler);
+        await baglam.SaveChangesAsync();
+
+        gunlukleyici.LogInformation("{Adet} mukerrer asi kaydi tekillestirildi.", silinecekler.Count);
+    }
+
+    private static async Task RandevulariTekillestirAsync(VeritabaniBaglami baglam, ILogger gunlukleyici)
+    {
+        List<Randevu> randevular = await baglam.Randevular.OrderBy(r => r.Id).ToListAsync();
+        if (randevular.Count < 2)
+        {
+            return;
+        }
+
+        List<IGrouping<RandevuTekillestirmeAnahtari, Randevu>> gruplar = randevular
+            .GroupBy(r => new RandevuTekillestirmeAnahtari(
+                r.EvcilHayvanId,
+                r.HizmetId,
+                r.VeterinerHekimId,
+                r.BaslangicZamani,
+                AnahtarNormalizeEt(r.Durum)))
+            .Where(g => g.Count() > 1)
+            .ToList();
+
+        if (gruplar.Count == 0)
+        {
+            return;
+        }
+
+        List<Randevu> silinecekler = new List<Randevu>();
+
+        foreach (IGrouping<RandevuTekillestirmeAnahtari, Randevu> grup in gruplar)
+        {
+            // Muayene notu veya degisiklik talebi iceren kayit korunarak tibbi gecmisin kaybolmasi engellenir.
+            List<Randevu> sirali = grup
+                .OrderByDescending(r =>
+                    !string.IsNullOrWhiteSpace(r.MuayeneNotu) ||
+                    !string.IsNullOrWhiteSpace(r.DegisiklikTalepDurumu))
+                .ThenBy(r => r.Id)
+                .ToList();
+
+            Randevu anaRandevu = sirali[0];
+            foreach (Randevu kopya in sirali.Skip(1))
+            {
+                if (string.IsNullOrWhiteSpace(anaRandevu.MuayeneNotu) && !string.IsNullOrWhiteSpace(kopya.MuayeneNotu))
+                {
+                    anaRandevu.MuayeneNotu = kopya.MuayeneNotu;
+                }
+
+                silinecekler.Add(kopya);
+            }
+        }
+
+        if (silinecekler.Count == 0)
+        {
+            return;
+        }
+
+        baglam.Randevular.RemoveRange(silinecekler);
+        await baglam.SaveChangesAsync();
+
+        gunlukleyici.LogInformation("{Adet} mukerrer randevu kaydi tekillestirildi.", silinecekler.Count);
+    }
+
     private static async Task<Dictionary<string, string>> OrnekKullanicilariOlusturAsync(
-        UserManager<IdentityUser> kullaniciYoneticisi,
+        UserManager<UygulamaKullanicisi> kullaniciYoneticisi,
         IConfiguration yapilandirma,
         ILogger gunlukleyici)
     {
         Dictionary<string, string> kullaniciKimlikleri = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         // Kaynak kodda parola bulundurmamak icin ornek sifre yalnizca harici yapilandirmadan okunur.
-        string? ornekSifre = yapilandirma["OrnekKullanicilar:Sifre"];
+        string? hamOrnekSifre = yapilandirma["OrnekKullanicilar:Sifre"];
+        string? gecerliOrnekHekimSifresi = null;
+
+        if (!string.IsNullOrWhiteSpace(hamOrnekSifre))
+        {
+            ServisSonucu sifreKontrol = GucluSifreYardimcisi.Dogrula(hamOrnekSifre);
+            if (sifreKontrol.Basarili)
+            {
+                gecerliOrnekHekimSifresi = hamOrnekSifre;
+            }
+            else
+            {
+                // Guclu sifre kuralini saglamayan yapilandirma degeri sessizce reddedilir ve loga sifre yazilmaz.
+                gunlukleyici.LogWarning(
+                    "OrnekKullanicilar:Sifre yapilandirmasi guclu sifre kuralini karsilamadigi icin uygulanmadi.");
+            }
+        }
 
         OrnekKullaniciTanimi[] tanimlar =
         [
-            new("dr.ahmet.yilmaz@ornek.test", RolVeteriner),
-            new("dr.zeynep.kaya@ornek.test", RolVeteriner),
-            new("dr.mehmet.demir@ornek.test", RolVeteriner),
-            new("dr.elif.arslan@ornek.test", RolVeteriner),
-            new("dr.can.ozturk@ornek.test", RolVeteriner),
-            new("dr.selin.celik@ornek.test", RolVeteriner),
-            new("ayse.yilmaz@ornek.test", RolUye),
-            new("burak.karahan@ornek.test", RolUye),
-            new("merve.aksoy@ornek.test", RolUye)
+            new("dr.ahmet.yilmaz@ornek.test", RolVeteriner, "Dr. Ahmet Yılmaz"),
+            new("dr.zeynep.kaya@ornek.test", RolVeteriner, "Dr. Zeynep Kaya"),
+            new("dr.mehmet.demir@ornek.test", RolVeteriner, "Dr. Mehmet Demir"),
+            new("dr.elif.arslan@ornek.test", RolVeteriner, "Dr. Elif Arslan"),
+            new("dr.can.ozturk@ornek.test", RolVeteriner, "Dr. Can Öztürk"),
+            new("dr.selin.celik@ornek.test", RolVeteriner, "Dr. Selin Çelik"),
+            new("ayse.yilmaz@ornek.test", RolUye, "Ayşe Yılmaz"),
+            new("burak.karahan@ornek.test", RolUye, "Burak Karahan"),
+            new("merve.aksoy@ornek.test", RolUye, "Merve Aksoy")
         ];
 
         foreach (OrnekKullaniciTanimi tanim in tanimlar)
@@ -202,18 +669,22 @@ public static class VeriBaslatici
                 continue;
             }
 
-            IdentityUser? kullanici = await kullaniciYoneticisi.FindByEmailAsync(eposta);
+            bool ornekEpostaMi = eposta.EndsWith("@ornek.test", StringComparison.OrdinalIgnoreCase);
+            bool ornekHekimMi = string.Equals(tanim.Rol, RolVeteriner, StringComparison.Ordinal) && ornekEpostaMi;
+
+            UygulamaKullanicisi? kullanici = await kullaniciYoneticisi.FindByEmailAsync(eposta);
             if (kullanici == null)
             {
-                kullanici = new IdentityUser
+                kullanici = new UygulamaKullanicisi
                 {
                     UserName = eposta,
                     Email = eposta,
+                    AdSoyad = tanim.AdSoyad,
                     EmailConfirmed = true
                 };
 
-                IdentityResult olusturmaSonucu = !string.IsNullOrWhiteSpace(ornekSifre)
-                    ? await kullaniciYoneticisi.CreateAsync(kullanici, ornekSifre)
+                IdentityResult olusturmaSonucu = ornekHekimMi && !string.IsNullOrWhiteSpace(gecerliOrnekHekimSifresi)
+                    ? await kullaniciYoneticisi.CreateAsync(kullanici, gecerliOrnekHekimSifresi)
                     : await kullaniciYoneticisi.CreateAsync(kullanici);
 
                 if (!olusturmaSonucu.Succeeded)
@@ -223,14 +694,34 @@ public static class VeriBaslatici
                     continue;
                 }
             }
-            else if (!string.IsNullOrWhiteSpace(ornekSifre) && !await kullaniciYoneticisi.HasPasswordAsync(kullanici))
+            else
             {
-                // Parolasiz acilmis ornek hesaba sonradan yapilandirma ile sifre saglanirsa mevcut sifreyi ezmeden eklenir.
-                IdentityResult sifreSonucu = await kullaniciYoneticisi.AddPasswordAsync(kullanici, ornekSifre);
-                if (!sifreSonucu.Succeeded)
+                // Yalnizca AdSoyad alani bos olan bilinen @ornek.test hesaplari doldurulur; kullanici hesaplarina dokunulmaz.
+                if (ornekEpostaMi &&
+                    string.IsNullOrWhiteSpace(kullanici.AdSoyad) &&
+                    !string.IsNullOrWhiteSpace(tanim.AdSoyad))
                 {
-                    string hatalar = string.Join("; ", sifreSonucu.Errors.Select(h => h.Description));
-                    gunlukleyici.LogWarning("Ornek kullanici '{Eposta}' icin sifre tanimlanamadi: {Hatalar}", eposta, hatalar);
+                    kullanici.AdSoyad = tanim.AdSoyad;
+                    IdentityResult guncellemeSonucu = await kullaniciYoneticisi.UpdateAsync(kullanici);
+                    if (!guncellemeSonucu.Succeeded)
+                    {
+                        string hatalar = string.Join("; ", guncellemeSonucu.Errors.Select(h => h.Description));
+                        gunlukleyici.LogWarning("Ornek kullanici '{Eposta}' icin AdSoyad guncellenemedi: {Hatalar}", eposta, hatalar);
+                    }
+                }
+
+                if (ornekHekimMi &&
+                    !string.IsNullOrWhiteSpace(gecerliOrnekHekimSifresi) &&
+                    string.IsNullOrWhiteSpace(kullanici.PasswordHash) &&
+                    !await kullaniciYoneticisi.HasPasswordAsync(kullanici))
+                {
+                    // Yalnizca PasswordHash alani bos olan @ornek.test hekim hesaplarina atanir; mevcut sifreler korunur.
+                    IdentityResult sifreSonucu = await kullaniciYoneticisi.AddPasswordAsync(kullanici, gecerliOrnekHekimSifresi);
+                    if (!sifreSonucu.Succeeded)
+                    {
+                        string hatalar = string.Join("; ", sifreSonucu.Errors.Select(h => h.Description));
+                        gunlukleyici.LogWarning("Ornek hekim '{Eposta}' icin sifre tanimlanamadi: {Hatalar}", eposta, hatalar);
+                    }
                 }
             }
 
@@ -259,7 +750,7 @@ public static class VeriBaslatici
         ILogger gunlukleyici)
     {
         List<Klinik> mevcutKlinikler = await baglam.Klinikler.ToListAsync();
-        Dictionary<string, Klinik> klinikSozlugu = new Dictionary<string, Klinik>(StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, Klinik> klinikSozlugu = new Dictionary<string, Klinik>(MetinKarsilastirici);
 
         foreach (Klinik mevcut in mevcutKlinikler)
         {
@@ -273,26 +764,27 @@ public static class VeriBaslatici
         OrnekKlinikTanimi[] tanimlar =
         [
             new(
-                "Sakarya Pati Veteriner Klinigi",
-                "Kemalpasa Mah. Universite Cad. No:12 Serdivan/Sakarya",
+                "Sakarya Pati Veteriner Kliniği",
+                "Kemalpaşa Mah. Üniversite Cad. No:12 Serdivan/Sakarya",
                 "0264 555 01 01",
                 new TimeOnly(9, 0),
                 new TimeOnly(19, 0)),
             new(
-                "Adapazari Dostlar Veteriner Klinigi",
-                "Cumhuriyet Mah. Cark Cad. No:48 Adapazari/Sakarya",
+                "Adapazarı Dostlar Veteriner Kliniği",
+                "Cumhuriyet Mah. Çark Cad. No:48 Adapazarı/Sakarya",
                 "0264 555 01 02",
                 new TimeOnly(8, 30),
                 new TimeOnly(18, 30)),
             new(
-                "Erenler Yesil Pati Veteriner Klinigi",
-                "Baglar Mah. Sakarya Cad. No:75 Erenler/Sakarya",
+                "Erenler Yeşil Pati Veteriner Kliniği",
+                "Bağlar Mah. Sakarya Cad. No:75 Erenler/Sakarya",
                 "0264 555 01 03",
                 new TimeOnly(9, 0),
                 new TimeOnly(20, 0))
         ];
 
         List<Klinik> eklenecekler = new List<Klinik>();
+        bool guncellemeVar = false;
 
         foreach (OrnekKlinikTanimi tanim in tanimlar)
         {
@@ -310,8 +802,17 @@ public static class VeriBaslatici
                 continue;
             }
 
-            if (klinikSozlugu.ContainsKey(ad))
+            if (klinikSozlugu.TryGetValue(ad, out Klinik? mevcutKlinik))
             {
+                // Onceki surumden kalan ASCII yazimli klinik bilgileri yeni kayit acmadan dogal Turkceye hizalanir.
+                if (!string.Equals(mevcutKlinik.Ad, ad, StringComparison.Ordinal) ||
+                    !string.Equals(mevcutKlinik.Adres, adres, StringComparison.Ordinal))
+                {
+                    mevcutKlinik.Ad = ad;
+                    mevcutKlinik.Adres = adres;
+                    guncellemeVar = true;
+                }
+
                 continue;
             }
 
@@ -320,6 +821,7 @@ public static class VeriBaslatici
                 Ad = ad,
                 Adres = adres,
                 Telefon = telefon,
+                CalismaSaatiModu = Klinik.ModStandart,
                 AcilisSaati = tanim.AcilisSaati,
                 KapanisSaati = tanim.KapanisSaati
             };
@@ -331,8 +833,15 @@ public static class VeriBaslatici
         if (eklenecekler.Count > 0)
         {
             baglam.Klinikler.AddRange(eklenecekler);
+        }
+
+        if (eklenecekler.Count > 0 || guncellemeVar)
+        {
             await baglam.SaveChangesAsync();
-            gunlukleyici.LogInformation("{Adet} ornek klinik kaydi yuklendi.", eklenecekler.Count);
+            if (eklenecekler.Count > 0)
+            {
+                gunlukleyici.LogInformation("{Adet} ornek klinik kaydi yuklendi.", eklenecekler.Count);
+            }
         }
 
         return klinikSozlugu;
@@ -345,7 +854,7 @@ public static class VeriBaslatici
     {
         List<Hizmet> mevcutHizmetler = await baglam.Hizmetler.ToListAsync();
         Dictionary<(int KlinikId, string HizmetAdi), Hizmet> hizmetSozlugu =
-            new Dictionary<(int KlinikId, string HizmetAdi), Hizmet>(new KlinikAnahtarKarsilastirici());
+            new Dictionary<(int KlinikId, string HizmetAdi), Hizmet>(IdAdKarsilastirici);
 
         foreach (Hizmet mevcut in mevcutHizmetler)
         {
@@ -359,63 +868,63 @@ public static class VeriBaslatici
         OrnekHizmetTanimi[] tanimlar =
         [
             new(
-                "Sakarya Pati Veteriner Klinigi",
+                "Sakarya Pati Veteriner Kliniği",
                 "Genel Muayene",
-                "Genel fiziksel muayene, ates olcumu ve kalp-akciger dinleme kontrolu.",
+                "Genel fiziksel muayene, ateş ölçümü ve kalp-akciğer dinleme kontrolü.",
                 30,
                 600m),
             new(
-                "Sakarya Pati Veteriner Klinigi",
-                "Karma Asi Uygulamasi",
-                "Kedi ve kopekler icin yillik karma asi uygulamasi ve asi karnesi kaydi.",
+                "Sakarya Pati Veteriner Kliniği",
+                "Karma Aşı Uygulaması",
+                "Kedi ve köpekler için yıllık karma aşı uygulaması ve aşı karnesi kaydı.",
                 20,
                 850m),
             new(
-                "Sakarya Pati Veteriner Klinigi",
-                "Dis Temizligi",
-                "Ultrasonik dis tasi temizligi, dis eti kontrolu ve agiz bakimi.",
+                "Sakarya Pati Veteriner Kliniği",
+                "Diş Temizliği",
+                "Ultrasonik diş taşı temizliği, diş eti kontrolü ve ağız bakımı.",
                 45,
                 1500m),
             new(
-                "Sakarya Pati Veteriner Klinigi",
-                "Tiras ve Bakim",
-                "Hijyenik tuy bakimi, tirnak kesimi ve kulak temizligi.",
+                "Sakarya Pati Veteriner Kliniği",
+                "Tıraş ve Bakım",
+                "Hijyenik tüy bakımı, tırnak kesimi ve kulak temizliği.",
                 60,
                 950m),
             new(
-                "Adapazari Dostlar Veteriner Klinigi",
-                "Kuduz Asisi Uygulamasi",
-                "Yasal zorunlu kuduz asisi uygulamasi ve sonraki doz takibi.",
+                "Adapazarı Dostlar Veteriner Kliniği",
+                "Kuduz Aşısı Uygulaması",
+                "Yasal zorunlu kuduz aşısı uygulaması ve sonraki doz takibi.",
                 20,
                 700m),
             new(
-                "Adapazari Dostlar Veteriner Klinigi",
-                "Kisirlastirma Danismanligi",
-                "Operasyon oncesi klinik degerlendirme, kan tahlili ve surec bilgilendirmesi.",
+                "Adapazarı Dostlar Veteriner Kliniği",
+                "Kısırlaştırma Danışmanlığı",
+                "Operasyon öncesi klinik değerlendirme, kan tahlili ve süreç bilgilendirmesi.",
                 30,
                 500m),
             new(
-                "Adapazari Dostlar Veteriner Klinigi",
-                "Dis Tasi Temizligi",
-                "Anestezi degerlendirmeli dis tasi temizligi ve periodontal kontrol.",
+                "Adapazarı Dostlar Veteriner Kliniği",
+                "Diş Taşı Temizliği",
+                "Anestezi değerlendirmeli diş taşı temizliği ve periodontal kontrol.",
                 45,
                 1600m),
             new(
-                "Erenler Yesil Pati Veteriner Klinigi",
-                "Detayli Kontrol Muayenesi",
-                "Ic-dis parazit kontrolu, kilo takibi ve genel saglik degerlendirmesi.",
+                "Erenler Yeşil Pati Veteriner Kliniği",
+                "Detaylı Kontrol Muayenesi",
+                "İç-dış parazit kontrolü, kilo takibi ve genel sağlık değerlendirmesi.",
                 30,
                 650m),
             new(
-                "Erenler Yesil Pati Veteriner Klinigi",
-                "Tirnak ve Tuy Bakimi",
-                "Tirnak kesimi, tarama, banyo ve cilt bariyeri bakimi.",
+                "Erenler Yeşil Pati Veteriner Kliniği",
+                "Tırnak ve Tüy Bakımı",
+                "Tırnak kesimi, tarama, banyo ve cilt bariyeri bakımı.",
                 45,
                 800m),
             new(
-                "Erenler Yesil Pati Veteriner Klinigi",
-                "Yavru Karma ve Kuduz Asi Paketi",
-                "Yavru evcil hayvanlar icin on muayeneli karma ve kuduz asisi uygulamasi.",
+                "Erenler Yeşil Pati Veteriner Kliniği",
+                "Yavru Karma ve Kuduz Aşı Paketi",
+                "Yavru evcil hayvanlar için ön muayeneli karma ve kuduz aşısı uygulaması.",
                 30,
                 1350m)
         ];
@@ -448,9 +957,10 @@ public static class VeriBaslatici
             (int, string) anahtar = (klinik.Id, ad);
             if (hizmetSozlugu.TryGetValue(anahtar, out Hizmet? mevcutHizmet))
             {
-                // Ilk surumde aciklamasiz yuklenen varsayilan hizmetlerin yalnizca bos aciklama alani tamamlanir.
-                if (string.IsNullOrWhiteSpace(mevcutHizmet.Aciklama) && !string.IsNullOrWhiteSpace(aciklama))
+                if (!string.Equals(mevcutHizmet.Ad, ad, StringComparison.Ordinal) ||
+                    !string.Equals(mevcutHizmet.Aciklama, aciklama, StringComparison.Ordinal))
                 {
+                    mevcutHizmet.Ad = ad;
                     mevcutHizmet.Aciklama = aciklama;
                     guncellemeVar = true;
                 }
@@ -479,7 +989,10 @@ public static class VeriBaslatici
         if (eklenecekler.Count > 0 || guncellemeVar)
         {
             await baglam.SaveChangesAsync();
-            gunlukleyici.LogInformation("{Adet} ornek hizmet kaydi eklendi.", eklenecekler.Count);
+            if (eklenecekler.Count > 0)
+            {
+                gunlukleyici.LogInformation("{Adet} ornek hizmet kaydi eklendi.", eklenecekler.Count);
+            }
         }
 
         return hizmetSozlugu;
@@ -493,7 +1006,7 @@ public static class VeriBaslatici
     {
         List<VeterinerHekim> mevcutHekimler = await baglam.VeterinerHekimler.ToListAsync();
         Dictionary<(int KlinikId, string AdSoyad), VeterinerHekim> hekimSozlugu =
-            new Dictionary<(int KlinikId, string AdSoyad), VeterinerHekim>(new KlinikAnahtarKarsilastirici());
+            new Dictionary<(int KlinikId, string AdSoyad), VeterinerHekim>(IdAdKarsilastirici);
 
         HashSet<string> atanmisKullaniciIdleri = new HashSet<string>(StringComparer.Ordinal);
 
@@ -514,45 +1027,45 @@ public static class VeriBaslatici
         OrnekHekimTanimi[] tanimlar =
         [
             new(
-                "Sakarya Pati Veteriner Klinigi",
-                "Dr. Ahmet Yilmaz",
+                "Sakarya Pati Veteriner Kliniği",
+                "Dr. Ahmet Yılmaz",
                 "dr.ahmet.yilmaz@ornek.test",
-                "Kucuk Hayvan ve Dahiliye",
+                "Küçük Hayvan ve Dahiliye",
                 new TimeOnly(9, 0),
                 new TimeOnly(17, 0)),
             new(
-                "Sakarya Pati Veteriner Klinigi",
+                "Sakarya Pati Veteriner Kliniği",
                 "Dr. Zeynep Kaya",
                 "dr.zeynep.kaya@ornek.test",
                 "Cerrahi ve Dermatoloji",
                 new TimeOnly(10, 0),
                 new TimeOnly(19, 0)),
             new(
-                "Adapazari Dostlar Veteriner Klinigi",
+                "Adapazarı Dostlar Veteriner Kliniği",
                 "Dr. Mehmet Demir",
                 "dr.mehmet.demir@ornek.test",
-                "Agiz, Dis Sagligi ve Cerrahi",
+                "Ağız, Diş Sağlığı ve Cerrahi",
                 new TimeOnly(8, 30),
                 new TimeOnly(16, 30)),
             new(
-                "Adapazari Dostlar Veteriner Klinigi",
+                "Adapazarı Dostlar Veteriner Kliniği",
                 "Dr. Elif Arslan",
                 "dr.elif.arslan@ornek.test",
-                "Koruyucu Hekimlik ve Asilama",
+                "Koruyucu Hekimlik ve Aşılama",
                 new TimeOnly(10, 30),
                 new TimeOnly(18, 30)),
             new(
-                "Erenler Yesil Pati Veteriner Klinigi",
-                "Dr. Can Ozturk",
+                "Erenler Yeşil Pati Veteriner Kliniği",
+                "Dr. Can Öztürk",
                 "dr.can.ozturk@ornek.test",
-                "Ic Hastaliklari ve Beslenme",
+                "İç Hastalıkları ve Beslenme",
                 new TimeOnly(9, 0),
                 new TimeOnly(17, 0)),
             new(
-                "Erenler Yesil Pati Veteriner Klinigi",
-                "Dr. Selin Celik",
+                "Erenler Yeşil Pati Veteriner Kliniği",
+                "Dr. Selin Çelik",
                 "dr.selin.celik@ornek.test",
-                "Dermatoloji ve Bakim Danismanligi",
+                "Dermatoloji ve Bakım Danışmanlığı",
                 new TimeOnly(11, 0),
                 new TimeOnly(20, 0))
         ];
@@ -588,13 +1101,21 @@ public static class VeriBaslatici
 
             if (hekimSozlugu.TryGetValue(anahtar, out VeterinerHekim? mevcutHekim))
             {
-                // Tekil hekim-kullanici kuralini bozmadan onceki surumden kalan bos KullaniciId alani tamamlanir.
+                // Tekil hekim-kullanici kuralini bozmadan bos KullaniciId tamamlanir ve ad/uzmanlik dogal Turkceye hizalanir.
                 if (string.IsNullOrWhiteSpace(mevcutHekim.KullaniciId) &&
                     !string.IsNullOrWhiteSpace(kullaniciId) &&
                     !atanmisKullaniciIdleri.Contains(kullaniciId))
                 {
                     mevcutHekim.KullaniciId = kullaniciId;
                     atanmisKullaniciIdleri.Add(kullaniciId);
+                    guncellemeVar = true;
+                }
+
+                if (!string.Equals(mevcutHekim.AdSoyad, adSoyad, StringComparison.Ordinal) ||
+                    !string.Equals(mevcutHekim.UzmanlikAlani, uzmanlik, StringComparison.Ordinal))
+                {
+                    mevcutHekim.AdSoyad = adSoyad;
+                    mevcutHekim.UzmanlikAlani = uzmanlik;
                     guncellemeVar = true;
                 }
 
@@ -630,7 +1151,10 @@ public static class VeriBaslatici
         if (eklenecekler.Count > 0 || guncellemeVar)
         {
             await baglam.SaveChangesAsync();
-            gunlukleyici.LogInformation("{Adet} ornek veteriner hekim kaydi eklendi.", eklenecekler.Count);
+            if (eklenecekler.Count > 0)
+            {
+                gunlukleyici.LogInformation("{Adet} ornek veteriner hekim kaydi eklendi.", eklenecekler.Count);
+            }
         }
 
         return hekimSozlugu;
@@ -642,7 +1166,7 @@ public static class VeriBaslatici
         ILogger gunlukleyici)
     {
         Dictionary<(string SahipEposta, string HayvanAdi), EvcilHayvan> hayvanSozlugu =
-            new Dictionary<(string SahipEposta, string HayvanAdi), EvcilHayvan>(new SahipHayvanKarsilastirici());
+            new Dictionary<(string SahipEposta, string HayvanAdi), EvcilHayvan>(CiftMetinKarsilastirici);
 
         if (kullaniciKimlikleri.Count == 0)
         {
@@ -651,7 +1175,7 @@ public static class VeriBaslatici
 
         List<EvcilHayvan> mevcutHayvanlar = await baglam.EvcilHayvanlar.ToListAsync();
         Dictionary<(string SahipId, string HayvanAdi), EvcilHayvan> sahipIdSozlugu =
-            new Dictionary<(string SahipId, string HayvanAdi), EvcilHayvan>(new SahipHayvanKarsilastirici());
+            new Dictionary<(string SahipId, string HayvanAdi), EvcilHayvan>(CiftMetinKarsilastirici);
 
         foreach (EvcilHayvan mevcut in mevcutHayvanlar)
         {
@@ -667,15 +1191,16 @@ public static class VeriBaslatici
         OrnekHayvanTanimi[] tanimlar =
         [
             new("ayse.yilmaz@ornek.test", "Pamuk", "Kedi", "British Shorthair", new DateOnly(2022, 5, 14), 4.20m),
-            new("ayse.yilmaz@ornek.test", "Karabas", "Kopek", "Golden Retriever", new DateOnly(2021, 3, 10), 28.50m),
-            new("ayse.yilmaz@ornek.test", "Boncuk", "Kus", "Muhabbet Kusu", new DateOnly(2024, 2, 20), 0.04m),
+            new("ayse.yilmaz@ornek.test", "Karabaş", "Köpek", "Golden Retriever", new DateOnly(2021, 3, 10), 28.50m),
+            new("ayse.yilmaz@ornek.test", "Boncuk", "Kuş", "Muhabbet Kuşu", new DateOnly(2024, 2, 20), 0.04m),
             new("burak.karahan@ornek.test", "Zeytin", "Kedi", "Tekir", new DateOnly(2023, 8, 5), 3.80m),
-            new("burak.karahan@ornek.test", "Pasa", "Kopek", "Alman Kurdu", new DateOnly(2020, 11, 18), 32.40m),
+            new("burak.karahan@ornek.test", "Paşa", "Köpek", "Alman Kurdu", new DateOnly(2020, 11, 18), 32.40m),
             new("merve.aksoy@ornek.test", "Limon", "Kedi", "Scottish Fold", new DateOnly(2024, 6, 12), 3.10m),
-            new("merve.aksoy@ornek.test", "Tarcin", "Kopek", "Cocker Spaniel", new DateOnly(2022, 9, 25), 12.60m)
+            new("merve.aksoy@ornek.test", "Tarçın", "Köpek", "Cocker Spaniel", new DateOnly(2022, 9, 25), 12.60m)
         ];
 
         List<EvcilHayvan> eklenecekler = new List<EvcilHayvan>();
+        bool guncellemeVar = false;
 
         foreach (OrnekHayvanTanimi tanim in tanimlar)
         {
@@ -705,6 +1230,16 @@ public static class VeriBaslatici
 
             if (sahipIdSozlugu.TryGetValue((sahipKullaniciId, ad), out EvcilHayvan? mevcut))
             {
+                if (!string.Equals(mevcut.Ad, ad, StringComparison.Ordinal) ||
+                    !string.Equals(mevcut.Tur, tur, StringComparison.Ordinal) ||
+                    !string.Equals(mevcut.Irk, irk, StringComparison.Ordinal))
+                {
+                    mevcut.Ad = ad;
+                    mevcut.Tur = tur;
+                    mevcut.Irk = irk;
+                    guncellemeVar = true;
+                }
+
                 hayvanSozlugu[(tanim.SahipEposta, ad)] = mevcut;
                 continue;
             }
@@ -727,8 +1262,15 @@ public static class VeriBaslatici
         if (eklenecekler.Count > 0)
         {
             baglam.EvcilHayvanlar.AddRange(eklenecekler);
+        }
+
+        if (eklenecekler.Count > 0 || guncellemeVar)
+        {
             await baglam.SaveChangesAsync();
-            gunlukleyici.LogInformation("{Adet} ornek evcil hayvan kaydi yuklendi.", eklenecekler.Count);
+            if (eklenecekler.Count > 0)
+            {
+                gunlukleyici.LogInformation("{Adet} ornek evcil hayvan kaydi yuklendi.", eklenecekler.Count);
+            }
         }
 
         return hayvanSozlugu;
@@ -739,18 +1281,18 @@ public static class VeriBaslatici
         Dictionary<(string SahipEposta, string HayvanAdi), EvcilHayvan> hayvanlar,
         ILogger gunlukleyici)
     {
-        List<AsiKaydi> mevcutAsilar = await baglam.AsiKayitlari.AsNoTracking().ToListAsync();
+        List<AsiKaydi> mevcutAsilar = await baglam.AsiKayitlari.ToListAsync();
 
-        // Tarihler bugune gore goreli uretildiginden sonraki gunlerde kopya olusmamasi icin anahtar (HayvanId, AsiAdi) secilir.
-        HashSet<(int EvcilHayvanId, string AsiAdi)> mevcutAnahtarlar =
-            new HashSet<(int EvcilHayvanId, string AsiAdi)>(new KlinikAnahtarKarsilastirici());
+        // Tarihler bugune gore goreli uretildiginden sonraki gunlerde kopya olusmamasi icin anahtar (HayvanId, NormalizeAsiAdi) secilir.
+        Dictionary<(int EvcilHayvanId, string AsiAdi), AsiKaydi> mevcutSozluk =
+            new Dictionary<(int EvcilHayvanId, string AsiAdi), AsiKaydi>(IdAdKarsilastirici);
 
         foreach (AsiKaydi mevcut in mevcutAsilar)
         {
             string temizAd = mevcut.AsiAdi.Trim();
             if (mevcut.EvcilHayvanId > 0 && !string.IsNullOrWhiteSpace(temizAd))
             {
-                mevcutAnahtarlar.Add((mevcut.EvcilHayvanId, temizAd));
+                mevcutSozluk.TryAdd((mevcut.EvcilHayvanId, temizAd), mevcut);
             }
         }
 
@@ -760,63 +1302,64 @@ public static class VeriBaslatici
         [
             new(
                 "ayse.yilmaz@ornek.test",
-                "Karabas",
-                "Kuduz Asisi",
+                "Karabaş",
+                "Kuduz Aşısı",
                 bugun.AddDays(-380),
                 bugun.AddDays(-15),
-                "Yillik hatirlatma dozu gecikti; en kisa surede uygulanmali."),
+                "Yıllık hatırlatma dozu gecikti; en kısa sürede uygulanmalı."),
             new(
                 "burak.karahan@ornek.test",
-                "Pasa",
-                "Karma Asi (DHPPi)",
+                "Paşa",
+                "Karma Aşı (DHPPi)",
                 bugun.AddDays(-372),
                 bugun.AddDays(-7),
-                "Yillik pekistirme dozu suresi gecti."),
+                "Yıllık pekiştirme dozu süresi geçti."),
             new(
                 "ayse.yilmaz@ornek.test",
                 "Pamuk",
-                "Karma Asi (FVRCP)",
+                "Karma Aşı (FVRCP)",
                 bugun.AddDays(-355),
                 bugun.AddDays(10),
-                "Yillik karma asi tekrar zamani yaklasiyor."),
+                "Yıllık karma aşı tekrar zamanı yaklaşıyor."),
             new(
                 "burak.karahan@ornek.test",
                 "Zeytin",
-                "Kuduz Asisi",
+                "Kuduz Aşısı",
                 bugun.AddDays(-345),
                 bugun.AddDays(20),
-                "Kuduz asisi yillik pekistirme randevusu planlanabilir."),
+                "Kuduz aşısı yıllık pekiştirme randevusu planlanabilir."),
             new(
                 "merve.aksoy@ornek.test",
-                "Tarcin",
-                "Bronchine Asisi",
+                "Tarçın",
+                "Bronchine Aşısı",
                 bugun.AddDays(-175),
                 bugun.AddDays(5),
-                "Altinci ay solunum yolu koruyucu asisi yaklasiyor."),
+                "Altıncı ay solunum yolu koruyucu aşısı yaklaşıyor."),
             new(
                 "ayse.yilmaz@ornek.test",
                 "Pamuk",
-                "Kuduz Asisi",
+                "Kuduz Aşısı",
                 bugun.AddDays(-60),
                 bugun.AddDays(305),
-                "Sorunsuz uygulandi, gozlemde yan etki gorulmedi."),
+                "Sorunsuz uygulandı, gözlemde yan etki görülmedi."),
             new(
                 "merve.aksoy@ornek.test",
                 "Limon",
-                "Yavru Karma Asi (1. Doz)",
+                "Yavru Karma Aşı (1. Doz)",
                 bugun.AddDays(-90),
                 bugun.AddDays(275),
-                "Yavru asi takvimi normal seyrinde ilerliyor."),
+                "Yavru aşı takvimi normal seyrinde ilerliyor."),
             new(
                 "ayse.yilmaz@ornek.test",
-                "Karabas",
-                "Ic-Dis Parazit Uygulamasi",
+                "Karabaş",
+                "İç-Dış Parazit Uygulaması",
                 bugun.AddDays(-12),
                 null,
-                "Mevsimsel parazit uygulamasi tamamlandi.")
+                "Mevsimsel parazit uygulaması tamamlandı.")
         ];
 
         List<AsiKaydi> eklenecekler = new List<AsiKaydi>();
+        bool guncellemeVar = false;
 
         foreach (OrnekAsiTanimi tanim in tanimlar)
         {
@@ -839,28 +1382,44 @@ public static class VeriBaslatici
             }
 
             (int, string) anahtar = (hayvan.Id, asiAdi);
-            if (mevcutAnahtarlar.Contains(anahtar))
+            if (mevcutSozluk.TryGetValue(anahtar, out AsiKaydi? mevcutAsi))
             {
+                if (!string.Equals(mevcutAsi.AsiAdi, asiAdi, StringComparison.Ordinal) ||
+                    !string.Equals(mevcutAsi.Notlar, notlar, StringComparison.Ordinal))
+                {
+                    mevcutAsi.AsiAdi = asiAdi;
+                    mevcutAsi.Notlar = notlar;
+                    guncellemeVar = true;
+                }
+
                 continue;
             }
 
-            eklenecekler.Add(new AsiKaydi
+            AsiKaydi yeniAsi = new AsiKaydi
             {
                 EvcilHayvanId = hayvan.Id,
                 AsiAdi = asiAdi,
                 YapilmaTarihi = tanim.YapilmaTarihi,
                 SonrakiDozTarihi = tanim.SonrakiDozTarihi,
                 Notlar = notlar
-            });
+            };
 
-            mevcutAnahtarlar.Add(anahtar);
+            eklenecekler.Add(yeniAsi);
+            mevcutSozluk[anahtar] = yeniAsi;
         }
 
         if (eklenecekler.Count > 0)
         {
             baglam.AsiKayitlari.AddRange(eklenecekler);
+        }
+
+        if (eklenecekler.Count > 0 || guncellemeVar)
+        {
             await baglam.SaveChangesAsync();
-            gunlukleyici.LogInformation("{Adet} ornek asi kaydi yuklendi.", eklenecekler.Count);
+            if (eklenecekler.Count > 0)
+            {
+                gunlukleyici.LogInformation("{Adet} ornek asi kaydi yuklendi.", eklenecekler.Count);
+            }
         }
     }
 
@@ -872,19 +1431,21 @@ public static class VeriBaslatici
         Dictionary<(string SahipEposta, string HayvanAdi), EvcilHayvan> hayvanlar,
         ILogger gunlukleyici)
     {
-        List<Randevu> mevcutRandevular = await baglam.Randevular.AsNoTracking().ToListAsync();
+        List<Randevu> mevcutRandevular = await baglam.Randevular.ToListAsync();
 
         // Tarih bugune gore kaydigindan sonraki gunlerde tekrar seed edilirken kopya uretilmez.
-        HashSet<RandevuAnahtari> mevcutAnahtarlar = new HashSet<RandevuAnahtari>();
+        Dictionary<RandevuAnahtari, Randevu> mevcutSozluk = new Dictionary<RandevuAnahtari, Randevu>();
         List<Randevu> aktifRandevular = new List<Randevu>();
 
         foreach (Randevu mevcut in mevcutRandevular)
         {
-            mevcutAnahtarlar.Add(new RandevuAnahtari(
+            RandevuAnahtari anahtar = new RandevuAnahtari(
                 mevcut.EvcilHayvanId,
                 mevcut.HizmetId,
                 mevcut.VeterinerHekimId,
-                mevcut.Durum));
+                AnahtarNormalizeEt(mevcut.Durum));
+
+            mevcutSozluk.TryAdd(anahtar, mevcut);
 
             if (RandevuAktifMi(mevcut.Durum))
             {
@@ -897,67 +1458,67 @@ public static class VeriBaslatici
         OrnekRandevuTanimi[] tanimlar =
         [
             new(
-                "Sakarya Pati Veteriner Klinigi",
+                "Sakarya Pati Veteriner Kliniği",
                 "Genel Muayene",
-                "Dr. Ahmet Yilmaz",
+                "Dr. Ahmet Yılmaz",
                 "ayse.yilmaz@ornek.test",
                 "Pamuk",
                 bugun.AddDays(-14).AddHours(10),
                 RandevuServisi.DurumTamamlandi,
-                "Genel durum iyi, ates 38.4 C, kalp ve akciger sesleri normal. 6 ay sonra rutin kontrol onerildi.",
+                "Genel durum iyi, ateş 38.4 C, kalp ve akciğer sesleri normal. 6 ay sonra rutin kontrol önerildi.",
                 null,
                 null,
                 null,
                 null,
                 null),
             new(
-                "Sakarya Pati Veteriner Klinigi",
-                "Dis Temizligi",
+                "Sakarya Pati Veteriner Kliniği",
+                "Diş Temizliği",
                 "Dr. Zeynep Kaya",
                 "ayse.yilmaz@ornek.test",
-                "Karabas",
+                "Karabaş",
                 bugun.AddDays(-10).AddHours(11),
                 RandevuServisi.DurumTamamlandi,
-                "Ultrasonik dis tasi temizligi tamamlandi, dis eti iltihabi gorulmedi. 48 saat yumusak mama onerildi.",
+                "Ultrasonik diş taşı temizliği tamamlandı, diş eti iltihabı görülmedi. 48 saat yumuşak mama önerildi.",
                 null,
                 null,
                 null,
                 null,
                 null),
             new(
-                "Adapazari Dostlar Veteriner Klinigi",
-                "Kuduz Asisi Uygulamasi",
+                "Adapazarı Dostlar Veteriner Kliniği",
+                "Kuduz Aşısı Uygulaması",
                 "Dr. Mehmet Demir",
                 "burak.karahan@ornek.test",
-                "Pasa",
+                "Paşa",
                 bugun.AddDays(-6).AddHours(9).AddMinutes(30),
                 RandevuServisi.DurumTamamlandi,
-                "Asi oncesi muayene normal. Kuduz asisi uygulandi, gozlem suresinde reaksiyon gelismedi.",
+                "Aşı öncesi muayene normal. Kuduz aşısı uygulandı, gözlem süresinde reaksiyon gelişmedi.",
                 null,
                 null,
                 null,
                 null,
                 null),
             new(
-                "Erenler Yesil Pati Veteriner Klinigi",
-                "Detayli Kontrol Muayenesi",
-                "Dr. Can Ozturk",
+                "Erenler Yeşil Pati Veteriner Kliniği",
+                "Detaylı Kontrol Muayenesi",
+                "Dr. Can Öztürk",
                 "merve.aksoy@ornek.test",
                 "Limon",
                 bugun.AddDays(-3).AddHours(14),
                 RandevuServisi.DurumTamamlandi,
-                "Kilo gelisimi yasina uygun, tuy yapisi saglikli. Mevsimsel ic parazit korumasi yenilendi.",
+                "Kilo gelişimi yaşına uygun, tüy yapısı sağlıklı. Mevsimsel iç parazit koruması yenilendi.",
                 null,
                 null,
                 null,
                 null,
                 null),
             new(
-                "Sakarya Pati Veteriner Klinigi",
-                "Karma Asi Uygulamasi",
-                "Dr. Ahmet Yilmaz",
+                "Sakarya Pati Veteriner Kliniği",
+                "Karma Aşı Uygulaması",
+                "Dr. Ahmet Yılmaz",
                 "ayse.yilmaz@ornek.test",
-                "Karabas",
+                "Karabaş",
                 bugun.AddHours(10).AddMinutes(30),
                 RandevuServisi.DurumOnaylandi,
                 null,
@@ -967,8 +1528,8 @@ public static class VeriBaslatici
                 null,
                 null),
             new(
-                "Adapazari Dostlar Veteriner Klinigi",
-                "Kisirlastirma Danismanligi",
+                "Adapazarı Dostlar Veteriner Kliniği",
+                "Kısırlaştırma Danışmanlığı",
                 "Dr. Elif Arslan",
                 "burak.karahan@ornek.test",
                 "Zeytin",
@@ -981,11 +1542,11 @@ public static class VeriBaslatici
                 null,
                 null),
             new(
-                "Erenler Yesil Pati Veteriner Klinigi",
-                "Tirnak ve Tuy Bakimi",
-                "Dr. Selin Celik",
+                "Erenler Yeşil Pati Veteriner Kliniği",
+                "Tırnak ve Tüy Bakımı",
+                "Dr. Selin Çelik",
                 "merve.aksoy@ornek.test",
-                "Tarcin",
+                "Tarçın",
                 bugun.AddHours(15),
                 RandevuServisi.DurumOnaylandi,
                 null,
@@ -995,25 +1556,25 @@ public static class VeriBaslatici
                 null,
                 null),
             new(
-                "Sakarya Pati Veteriner Klinigi",
-                "Tiras ve Bakim",
+                "Sakarya Pati Veteriner Kliniği",
+                "Tıraş ve Bakım",
                 "Dr. Zeynep Kaya",
                 "ayse.yilmaz@ornek.test",
                 "Pamuk",
                 bugun.AddDays(2).AddHours(11),
                 RandevuServisi.DurumOnaylandi,
                 null,
-                "Tiras ve Bakim",
+                "Tıraş ve Bakım",
                 "Dr. Zeynep Kaya",
                 bugun.AddDays(3).AddHours(14),
-                "Is toplantisi nedeniyle randevunun ertesi gun 14:00 saatine alinmasini rica ediyorum.",
+                "İş toplantısı nedeniyle randevunun ertesi gün 14:00 saatine alınmasını rica ediyorum.",
                 RandevuServisi.TalepDurumBekliyor),
             new(
-                "Adapazari Dostlar Veteriner Klinigi",
-                "Dis Tasi Temizligi",
+                "Adapazarı Dostlar Veteriner Kliniği",
+                "Diş Taşı Temizliği",
                 "Dr. Mehmet Demir",
                 "burak.karahan@ornek.test",
-                "Pasa",
+                "Paşa",
                 bugun.AddDays(3).AddHours(10),
                 RandevuServisi.DurumBekliyor,
                 null,
@@ -1023,9 +1584,9 @@ public static class VeriBaslatici
                 null,
                 null),
             new(
-                "Erenler Yesil Pati Veteriner Klinigi",
-                "Yavru Karma ve Kuduz Asi Paketi",
-                "Dr. Can Ozturk",
+                "Erenler Yeşil Pati Veteriner Kliniği",
+                "Yavru Karma ve Kuduz Aşı Paketi",
+                "Dr. Can Öztürk",
                 "merve.aksoy@ornek.test",
                 "Limon",
                 bugun.AddDays(4).AddHours(11),
@@ -1037,9 +1598,9 @@ public static class VeriBaslatici
                 null,
                 null),
             new(
-                "Erenler Yesil Pati Veteriner Klinigi",
-                "Detayli Kontrol Muayenesi",
-                "Dr. Selin Celik",
+                "Erenler Yeşil Pati Veteriner Kliniği",
+                "Detaylı Kontrol Muayenesi",
+                "Dr. Selin Çelik",
                 "ayse.yilmaz@ornek.test",
                 "Boncuk",
                 bugun.AddDays(5).AddHours(15),
@@ -1051,8 +1612,8 @@ public static class VeriBaslatici
                 null,
                 null),
             new(
-                "Adapazari Dostlar Veteriner Klinigi",
-                "Kuduz Asisi Uygulamasi",
+                "Adapazarı Dostlar Veteriner Kliniği",
+                "Kuduz Aşısı Uygulaması",
                 "Dr. Elif Arslan",
                 "burak.karahan@ornek.test",
                 "Zeytin",
@@ -1067,6 +1628,7 @@ public static class VeriBaslatici
         ];
 
         List<Randevu> eklenecekler = new List<Randevu>();
+        bool guncellemeVar = false;
 
         foreach (OrnekRandevuTanimi tanim in tanimlar)
         {
@@ -1094,9 +1656,39 @@ public static class VeriBaslatici
                 continue;
             }
 
-            RandevuAnahtari anahtar = new RandevuAnahtari(hayvan.Id, hizmet.Id, hekim.Id, tanim.Durum);
-            if (mevcutAnahtarlar.Contains(anahtar))
+            string? muayeneNotu = string.IsNullOrWhiteSpace(tanim.MuayeneNotu) ? null : tanim.MuayeneNotu.Trim();
+            if (muayeneNotu != null && muayeneNotu.Length > RandevuMuayeneNotuEnCokUzunluk)
             {
+                gunlukleyici.LogWarning("Muayene notu sinirini asan ornek randevu atlandi: {HayvanAdi}", hayvan.Ad);
+                continue;
+            }
+
+            RandevuAnahtari anahtar = new RandevuAnahtari(
+                hayvan.Id,
+                hizmet.Id,
+                hekim.Id,
+                AnahtarNormalizeEt(tanim.Durum));
+
+            if (mevcutSozluk.TryGetValue(anahtar, out Randevu? mevcutRandevu))
+            {
+                if (muayeneNotu != null &&
+                    !string.Equals(mevcutRandevu.MuayeneNotu, muayeneNotu, StringComparison.Ordinal))
+                {
+                    mevcutRandevu.MuayeneNotu = muayeneNotu;
+                    guncellemeVar = true;
+                }
+
+                if (!string.IsNullOrWhiteSpace(tanim.DegisiklikTalepAciklamasi) &&
+                    mevcutRandevu.DegisiklikTalepDurumu == RandevuServisi.TalepDurumBekliyor &&
+                    !string.Equals(
+                        mevcutRandevu.DegisiklikTalepAciklamasi,
+                        tanim.DegisiklikTalepAciklamasi,
+                        StringComparison.Ordinal))
+                {
+                    mevcutRandevu.DegisiklikTalepAciklamasi = tanim.DegisiklikTalepAciklamasi;
+                    guncellemeVar = true;
+                }
+
                 continue;
             }
 
@@ -1107,13 +1699,6 @@ public static class VeriBaslatici
                     "Calisma saatleri disinda kalan ornek randevu atlandi: {HayvanAdi} / {Baslangic}",
                     hayvan.Ad,
                     tanim.BaslangicZamani);
-                continue;
-            }
-
-            string? muayeneNotu = string.IsNullOrWhiteSpace(tanim.MuayeneNotu) ? null : tanim.MuayeneNotu.Trim();
-            if (muayeneNotu != null && muayeneNotu.Length > RandevuMuayeneNotuEnCokUzunluk)
-            {
-                gunlukleyici.LogWarning("Muayene notu sinirini asan ornek randevu atlandi: {HayvanAdi}", hayvan.Ad);
                 continue;
             }
 
@@ -1180,7 +1765,7 @@ public static class VeriBaslatici
             };
 
             eklenecekler.Add(yeniRandevu);
-            mevcutAnahtarlar.Add(anahtar);
+            mevcutSozluk[anahtar] = yeniRandevu;
 
             if (RandevuAktifMi(yeniRandevu.Durum))
             {
@@ -1191,8 +1776,15 @@ public static class VeriBaslatici
         if (eklenecekler.Count > 0)
         {
             baglam.Randevular.AddRange(eklenecekler);
+        }
+
+        if (eklenecekler.Count > 0 || guncellemeVar)
+        {
             await baglam.SaveChangesAsync();
-            gunlukleyici.LogInformation("{Adet} ornek randevu kaydi yuklendi.", eklenecekler.Count);
+            if (eklenecekler.Count > 0)
+            {
+                gunlukleyici.LogInformation("{Adet} ornek randevu kaydi yuklendi.", eklenecekler.Count);
+            }
         }
     }
 
@@ -1274,7 +1866,48 @@ public static class VeriBaslatici
                !string.Equals(durum, RandevuServisi.DurumIptalEdildi, StringComparison.OrdinalIgnoreCase);
     }
 
-    private sealed record OrnekKullaniciTanimi(string Eposta, string Rol);
+    private static string AnahtarNormalizeEt(string? metin)
+    {
+        if (string.IsNullOrWhiteSpace(metin))
+        {
+            return string.Empty;
+        }
+
+        StringBuilder olusturucu = new StringBuilder(metin.Length);
+        bool oncekiBosluk = true;
+
+        foreach (char hamKarakter in metin.Trim())
+        {
+            if (char.IsWhiteSpace(hamKarakter))
+            {
+                if (!oncekiBosluk)
+                {
+                    olusturucu.Append(' ');
+                    oncekiBosluk = true;
+                }
+
+                continue;
+            }
+
+            char donusen = hamKarakter switch
+            {
+                'İ' or 'I' or 'ı' or 'i' => 'i',
+                'Ş' or 'ş' => 's',
+                'Ç' or 'ç' => 'c',
+                'Ğ' or 'ğ' => 'g',
+                'Ü' or 'ü' => 'u',
+                'Ö' or 'ö' => 'o',
+                _ => char.ToLowerInvariant(hamKarakter)
+            };
+
+            olusturucu.Append(donusen);
+            oncekiBosluk = false;
+        }
+
+        return olusturucu.ToString();
+    }
+
+    private sealed record OrnekKullaniciTanimi(string Eposta, string Rol, string AdSoyad);
 
     private sealed record OrnekKlinikTanimi(
         string Ad,
@@ -1333,34 +1966,55 @@ public static class VeriBaslatici
         int EvcilHayvanId,
         int HizmetId,
         int VeterinerHekimId,
-        string Durum);
+        string DurumAnahtari);
 
-    private sealed class KlinikAnahtarKarsilastirici : IEqualityComparer<(int Id, string Ad)>
+    private readonly record struct RandevuTekillestirmeAnahtari(
+        int EvcilHayvanId,
+        int HizmetId,
+        int VeterinerHekimId,
+        DateTime BaslangicZamani,
+        string DurumAnahtari);
+
+    private sealed class NormalizeMetinKarsilastirici : IEqualityComparer<string>
+    {
+        public bool Equals(string? x, string? y)
+        {
+            return string.Equals(AnahtarNormalizeEt(x), AnahtarNormalizeEt(y), StringComparison.Ordinal);
+        }
+
+        public int GetHashCode(string obj)
+        {
+            return StringComparer.Ordinal.GetHashCode(AnahtarNormalizeEt(obj));
+        }
+    }
+
+    private sealed class NormalizeIdAdKarsilastirici : IEqualityComparer<(int Id, string Ad)>
     {
         public bool Equals((int Id, string Ad) x, (int Id, string Ad) y)
         {
-            return x.Id == y.Id && string.Equals(x.Ad, y.Ad, StringComparison.OrdinalIgnoreCase);
+            return x.Id == y.Id &&
+                   string.Equals(AnahtarNormalizeEt(x.Ad), AnahtarNormalizeEt(y.Ad), StringComparison.Ordinal);
         }
 
         public int GetHashCode((int Id, string Ad) obj)
         {
-            return HashCode.Combine(obj.Id, StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Ad));
+            return HashCode.Combine(obj.Id, StringComparer.Ordinal.GetHashCode(AnahtarNormalizeEt(obj.Ad)));
         }
     }
 
-    private sealed class SahipHayvanKarsilastirici : IEqualityComparer<(string Sahip, string Ad)>
+    private sealed class NormalizeCiftMetinKarsilastirici : IEqualityComparer<(string Birinci, string Ikinci)>
     {
-        public bool Equals((string Sahip, string Ad) x, (string Sahip, string Ad) y)
+        public bool Equals((string Birinci, string Ikinci) x, (string Birinci, string Ikinci) y)
         {
-            return string.Equals(x.Sahip, y.Sahip, StringComparison.OrdinalIgnoreCase) &&
-                   string.Equals(x.Ad, y.Ad, StringComparison.OrdinalIgnoreCase);
+            return string.Equals(AnahtarNormalizeEt(x.Birinci), AnahtarNormalizeEt(y.Birinci), StringComparison.Ordinal) &&
+                   string.Equals(AnahtarNormalizeEt(x.Ikinci), AnahtarNormalizeEt(y.Ikinci), StringComparison.Ordinal);
         }
 
-        public int GetHashCode((string Sahip, string Ad) obj)
+        public int GetHashCode((string Birinci, string Ikinci) obj)
         {
             return HashCode.Combine(
-                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Sahip),
-                StringComparer.OrdinalIgnoreCase.GetHashCode(obj.Ad));
+                StringComparer.Ordinal.GetHashCode(AnahtarNormalizeEt(obj.Birinci)),
+                StringComparer.Ordinal.GetHashCode(AnahtarNormalizeEt(obj.Ikinci)));
         }
     }
 }

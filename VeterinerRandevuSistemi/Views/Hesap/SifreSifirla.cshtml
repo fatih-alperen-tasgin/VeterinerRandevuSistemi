@@ -1,0 +1,61 @@
+@model SifreSifirlaViewModel
+@{
+    ViewData["Title"] = "Şifre Sıfırla";
+}
+
+<div class="row justify-content-center py-2 py-md-4">
+    <div class="col-sm-10 col-md-7 col-lg-5">
+        <div class="card vrs-kart vrs-form-kart">
+            <div class="vrs-form-ust">
+                <span class="vrs-ozellik-ikon vrs-ozellik-ikon-basari mb-3" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
+                    </svg>
+                </span>
+                <h1 class="h4 mb-1">Yeni Şifre Belirle</h1>
+                <p class="text-muted small mb-0">
+                    Hesabınız için en az 8 karakterli güçlü bir şifre belirleyin.
+                </p>
+            </div>
+            <div class="card-body p-4">
+                <form asp-controller="Hesap" asp-action="SifreSifirla" method="post" novalidate data-vrs-gonderim-metni="Güncelleniyor...">
+                    <input type="hidden" asp-for="Jeton" />
+                    <input type="hidden" asp-for="Eposta" />
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger vrs-uyari vrs-uyari-hata" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label class="form-label">E-posta Adresi</label>
+                        <input value="@Model.Eposta" class="form-control" readonly />
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="YeniParola" class="form-label"></label>
+                        <div class="input-group vrs-sifre-kapsayici">
+                            <input asp-for="YeniParola" class="form-control" autocomplete="new-password" placeholder="En az 8 karakter (Büyük/küçük, rakam, özel)" />
+                            <button type="button" class="btn btn-outline-secondary vrs-sifre-buton" data-vrs-sifre-degistir aria-pressed="false" aria-label="Şifreyi göster">Göster</button>
+                        </div>
+                        <div class="form-text">En az 8 karakter; büyük harf, küçük harf, rakam ve özel karakter (!@@#$%&amp;*_-+=?) içermelidir.</div>
+                        <span asp-validation-for="YeniParola" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="YeniParolaTekrar" class="form-label"></label>
+                        <div class="input-group vrs-sifre-kapsayici">
+                            <input asp-for="YeniParolaTekrar" class="form-control" autocomplete="new-password" placeholder="Yeni şifrenizi tekrar giriniz" />
+                            <button type="button" class="btn btn-outline-secondary vrs-sifre-buton" data-vrs-sifre-degistir aria-pressed="false" aria-label="Şifreyi göster">Göster</button>
+                        </div>
+                        <span asp-validation-for="YeniParolaTekrar" class="text-danger small"></span>
+                    </div>
+
+                    <div class="d-grid">
+                        <button type="submit" class="btn btn-primary btn-lg">Şifreyi Güncelle</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

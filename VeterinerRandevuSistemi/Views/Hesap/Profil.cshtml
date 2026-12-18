@@ -1,0 +1,62 @@
+@model ProfilViewModel
+@{
+    ViewData["Title"] = "Profil Bilgilerim";
+}
+
+<div class="row justify-content-center py-2 py-md-4">
+    <div class="col-sm-10 col-md-8 col-lg-6">
+        <div class="vrs-sayfa-baslik">
+            <div>
+                <h1 class="h3 mb-1">@ViewData["Title"]</h1>
+                <p class="vrs-sayfa-alt-metin">Hesabınıza ait ad soyad ve iletişim bilgilerinizi güncelleyebilirsiniz.</p>
+            </div>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">Ana Sayfa</a>
+        </div>
+
+        <div class="card vrs-kart vrs-form-kart">
+            <div class="vrs-form-ust">
+                <span class="vrs-ozellik-ikon vrs-ozellik-ikon-ana mb-3" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                    </svg>
+                </span>
+                <h2 class="h5 mb-1">Hesap Bilgileri</h2>
+                <p class="text-muted small mb-0">E-posta adresiniz ve rol yetkiniz güvenlik nedeniyle bu ekrandan değiştirilemez.</p>
+            </div>
+            <div class="card-body p-4">
+                <form asp-controller="Hesap" asp-action="Profil" method="post" novalidate data-vrs-gonderim-metni="Kaydediliyor...">
+                    <div asp-validation-summary="ModelOnly" class="alert alert-danger vrs-uyari vrs-uyari-hata" role="alert"></div>
+
+                    <div class="mb-3">
+                        <label asp-for="Eposta" class="form-label"></label>
+                        <input asp-for="Eposta" class="form-control" readonly />
+                        <div class="form-text">E-posta adresi yalnızca bilgi amaçlı gösterilir.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="AdSoyad" class="form-label"></label>
+                        <input asp-for="AdSoyad" class="form-control" autocomplete="name" maxlength="120" placeholder="Örn: Zeynep Demir" />
+                        <span asp-validation-for="AdSoyad" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="Telefon" class="form-label"></label>
+                        <input asp-for="Telefon" type="tel" class="form-control" autocomplete="tel" maxlength="20" placeholder="Örn: 0555 123 45 67" />
+                        <div class="form-text">İsteğe bağlıdır. Rakam, boşluk, +, -, ( ve ) kullanarak en az 10 rakam giriniz.</div>
+                        <span asp-validation-for="Telefon" class="text-danger small"></span>
+                    </div>
+
+                    <div class="vrs-form-alt-islem">
+                        <a asp-controller="Home" asp-action="Index" class="btn btn-outline-secondary">İptal</a>
+                        <button type="submit" class="btn btn-primary">Bilgileri Kaydet</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

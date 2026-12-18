@@ -30,13 +30,21 @@
 
                     <div class="mb-3">
                         <label asp-for="Parola" class="form-label"></label>
-                        <input asp-for="Parola" class="form-control" autocomplete="current-password" placeholder="Parolanızı giriniz" />
+                        <div class="input-group vrs-sifre-kapsayici">
+                            <input asp-for="Parola" class="form-control" autocomplete="current-password" placeholder="Parolanızı giriniz" />
+                            <button type="button" class="btn btn-outline-secondary vrs-sifre-buton" data-vrs-sifre-degistir aria-pressed="false" aria-label="Şifreyi göster">Göster</button>
+                        </div>
                         <span asp-validation-for="Parola" class="text-danger small"></span>
                     </div>
 
-                    <div class="form-check mb-4">
-                        <input asp-for="BeniHatirla" class="form-check-input" />
-                        <label asp-for="BeniHatirla" class="form-check-label"></label>
+                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+                        <div class="form-check mb-0">
+                            <input asp-for="BeniHatirla" class="form-check-input" />
+                            <label asp-for="BeniHatirla" class="form-check-label"></label>
+                        </div>
+                        <a asp-controller="Hesap" asp-action="SifremiUnuttum" class="small fw-medium text-decoration-none">
+                            Şifremi Unuttum
+                        </a>
                     </div>
 
                     <div class="d-grid">

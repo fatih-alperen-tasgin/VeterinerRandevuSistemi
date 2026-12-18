@@ -26,6 +26,12 @@
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger vrs-uyari vrs-uyari-hata" role="alert"></div>
 
                     <div class="mb-3">
+                        <label asp-for="AdSoyad" class="form-label"></label>
+                        <input asp-for="AdSoyad" class="form-control" autocomplete="name" placeholder="Örn: Zeynep Demir" />
+                        <span asp-validation-for="AdSoyad" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
                         <label asp-for="Eposta" class="form-label"></label>
                         <input asp-for="Eposta" class="form-control" autocomplete="username" placeholder="ornek@eposta.com" />
                         <span asp-validation-for="Eposta" class="text-danger small"></span>
@@ -33,13 +39,19 @@
 
                     <div class="mb-3">
                         <label asp-for="Parola" class="form-label"></label>
-                        <input asp-for="Parola" class="form-control" autocomplete="new-password" placeholder="En az 6 karakter" />
+                        <div class="input-group vrs-sifre-kapsayici">
+                            <input asp-for="Parola" class="form-control" autocomplete="new-password" placeholder="En az 6 karakter" />
+                            <button type="button" class="btn btn-outline-secondary vrs-sifre-buton" data-vrs-sifre-degistir aria-pressed="false" aria-label="Şifreyi göster">Göster</button>
+                        </div>
                         <span asp-validation-for="Parola" class="text-danger small"></span>
                     </div>
 
                     <div class="mb-4">
                         <label asp-for="ParolaTekrar" class="form-label"></label>
-                        <input asp-for="ParolaTekrar" class="form-control" autocomplete="new-password" placeholder="Parolanızı tekrar giriniz" />
+                        <div class="input-group vrs-sifre-kapsayici">
+                            <input asp-for="ParolaTekrar" class="form-control" autocomplete="new-password" placeholder="Parolanızı tekrar giriniz" />
+                            <button type="button" class="btn btn-outline-secondary vrs-sifre-buton" data-vrs-sifre-degistir aria-pressed="false" aria-label="Şifreyi göster">Göster</button>
+                        </div>
                         <span asp-validation-for="ParolaTekrar" class="text-danger small"></span>
                     </div>
 

@@ -1,0 +1,73 @@
+@model SifremiUnuttumViewModel
+@{
+    ViewData["Title"] = "Şifremi Unuttum";
+}
+
+<div class="row justify-content-center py-2 py-md-4">
+    <div class="col-sm-10 col-md-7 col-lg-5">
+        <div class="card vrs-kart vrs-form-kart">
+            <div class="vrs-form-ust">
+                <span class="vrs-ozellik-ikon vrs-ozellik-ikon-ana mb-3" aria-hidden="true">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                    </svg>
+                </span>
+                <h1 class="h4 mb-1">Şifremi Unuttum</h1>
+                <p class="text-muted small mb-0">
+                    Kayıtlı e-posta adresinizi girin; şifre sıfırlama bağlantısı güvenli biçimde hazırlanacaktır.
+                </p>
+            </div>
+            <div class="card-body p-4">
+                @if (Model.TalepGonderildiMi && !string.IsNullOrWhiteSpace(Model.BilgiMesaji))
+                {
+                    <div class="alert alert-info vrs-uyari vrs-uyari-bilgi mb-4" role="status" aria-live="polite">
+                        @Model.BilgiMesaji
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.GelistiriciTestBaglantisi))
+                    {
+                        <div class="alert alert-warning vrs-uyari vrs-uyari-uyari mb-4" role="status" data-vrs-gelistirici-sifirlama-kutusu>
+                            <div class="fw-semibold mb-1">Geliştirici Ekran Modu (Yalnızca Development)</div>
+                            <p class="small mb-2">
+                                SMTP ayarlı olmadığı için test sıfırlama bağlantısı geliştirme ortamında tek seferlik gösterilmektedir:
+                            </p>
+                            <a href="@Model.GelistiriciTestBaglantisi" class="btn btn-sm btn-outline-dark">
+                                Şifre Sıfırlama Sayfasına Git
+                            </a>
+                        </div>
+                    }
+
+                    <div class="d-grid">
+                        <a asp-controller="Hesap" asp-action="Giris" class="btn btn-outline-primary">Giriş Sayfasına Dön</a>
+                    </div>
+                }
+                else
+                {
+                    <form asp-controller="Hesap" asp-action="SifremiUnuttum" method="post" novalidate data-vrs-gonderim-metni="Gönderiliyor...">
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger vrs-uyari vrs-uyari-hata" role="alert"></div>
+
+                        <div class="mb-4">
+                            <label asp-for="Eposta" class="form-label"></label>
+                            <input asp-for="Eposta" class="form-control" autocomplete="email" placeholder="ornek@eposta.com" />
+                            <span asp-validation-for="Eposta" class="text-danger small"></span>
+                        </div>
+
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary btn-lg">Sıfırlama Bağlantısı Gönder</button>
+                        </div>
+                    </form>
+
+                    <hr class="my-4" />
+                    <p class="text-center text-muted small mb-0">
+                        <a asp-controller="Hesap" asp-action="Giris" class="fw-semibold text-decoration-none">Giriş Yap</a>
+                    </p>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

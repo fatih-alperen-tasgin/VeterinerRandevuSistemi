@@ -43,15 +43,27 @@
 <form asp-action="Index" method="get" class="card vrs-filtre-kart mb-4" aria-label="Randevu filtreleme">
     <div class="card-body">
         <div class="row g-3 align-items-end">
-            <div class="col-sm-7 col-md-5 col-lg-4">
-                <label for="durum" class="form-label">Duruma Göre Filtrele</label>
+            <div class="col-sm-6 col-lg-3">
+                <label for="durum" class="form-label">Durum</label>
                 <select id="durum" name="durum" class="form-select" asp-items="Model.DurumSecenekleri">
                     <option value="">Tüm Durumlar</option>
                 </select>
             </div>
-            <div class="col-auto d-flex flex-wrap gap-2">
+            <div class="col-sm-6 col-lg-3">
+                <label for="klinikId" class="form-label">Klinik</label>
+                <select id="klinikId" name="klinikId" class="form-select" asp-items="Model.KlinikSecenekleri" data-vrs-randevu-klinik-filtre>
+                    <option value="">Tüm Klinikler</option>
+                </select>
+            </div>
+            <div class="col-sm-6 col-lg-3">
+                <label for="hekimId" class="form-label">Veteriner Hekim</label>
+                <select id="hekimId" name="hekimId" class="form-select" asp-items="Model.HekimSecenekleri">
+                    <option value="">Tüm Hekimler</option>
+                </select>
+            </div>
+            <div class="col-sm-6 col-lg-3 d-flex flex-wrap gap-2 justify-content-lg-end">
                 <button type="submit" class="btn btn-outline-primary">Filtrele</button>
-                @if (!string.IsNullOrWhiteSpace(Model.SeciliDurum))
+                @if (Model.AktifFiltreVarMi)
                 {
                     <a asp-action="Index" class="btn btn-outline-secondary">Temizle</a>
                 }
@@ -71,9 +83,9 @@
         </div>
         <h2 class="h5 mb-2">Randevu kaydı bulunamadı</h2>
         <p class="mb-3">
-            @if (!string.IsNullOrWhiteSpace(Model.SeciliDurum))
+            @if (Model.AktifFiltreVarMi)
             {
-                <span>Seçili durum filtresine uygun randevu bulunmuyor. Filtreyi temizleyerek tüm kayıtları görebilirsiniz.</span>
+                <span>Seçili filtrelere uygun randevu bulunmuyor. Filtreleri temizleyerek tüm kayıtları görebilirsiniz.</span>
             }
             else
             {
@@ -81,7 +93,7 @@
             }
         </p>
         <div class="d-flex justify-content-center flex-wrap gap-2">
-            @if (!string.IsNullOrWhiteSpace(Model.SeciliDurum))
+            @if (Model.AktifFiltreVarMi)
             {
                 <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Filtreyi Temizle</a>
             }

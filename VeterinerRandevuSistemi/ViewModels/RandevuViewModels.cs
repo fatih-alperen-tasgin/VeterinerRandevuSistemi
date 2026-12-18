@@ -303,9 +303,22 @@ public class RandevuListeViewModel
 
     public string? SeciliDurum { get; set; }
 
+    public int? SeciliKlinikId { get; set; }
+
+    public int? SeciliHekimId { get; set; }
+
     public List<SelectListItem> DurumSecenekleri { get; set; } = new();
 
+    public List<SelectListItem> KlinikSecenekleri { get; set; } = new();
+
+    public List<SelectListItem> HekimSecenekleri { get; set; } = new();
+
     public List<RandevuListeSatiriViewModel> Randevular { get; set; } = new();
+
+    public bool AktifFiltreVarMi =>
+        !string.IsNullOrWhiteSpace(SeciliDurum) ||
+        SeciliKlinikId.HasValue ||
+        SeciliHekimId.HasValue;
 }
 
 public class RandevuDetayViewModel

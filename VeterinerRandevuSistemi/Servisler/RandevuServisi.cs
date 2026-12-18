@@ -35,10 +35,21 @@ public class RandevuServisi : IRandevuServisi
         _baglam = baglam ?? throw new ArgumentNullException(nameof(baglam));
     }
 
-    public async Task<List<Randevu>> KullaniciyaGoreGetirAsync(
+    public Task<List<Randevu>> KullaniciyaGoreGetirAsync(
         string kullaniciId,
         bool yoneticiMi = false,
         bool veterinerMi = false)
+    {
+        return KullaniciyaGoreGetirAsync(kullaniciId, yoneticiMi, veterinerMi, null, null, null);
+    }
+
+    public async Task<List<Randevu>> KullaniciyaGoreGetirAsync(
+        string kullaniciId,
+        bool yoneticiMi,
+        bool veterinerMi,
+        string? durum,
+        int? klinikId,
+        int? veterinerHekimId)
     {
         if (!yoneticiMi && string.IsNullOrWhiteSpace(kullaniciId))
         {
@@ -58,6 +69,25 @@ public class RandevuServisi : IRandevuServisi
             {
                 sorgu = sorgu.Where(r => r.EvcilHayvan != null && r.EvcilHayvan.SahipKullaniciId == temizKullaniciId);
             }
+        }
+
+        // Durum, klinik ve hekim filtreleri sunucu tarafinda AND mantigiyla birlikte uygulanir.
+        if (!string.IsNullOrWhiteSpace(durum))
+        {
+            string temizDurum = durum.Trim();
+            sorgu = sorgu.Where(r => r.Durum == temizDurum);
+        }
+
+        if (klinikId.HasValue && klinikId.Value > 0)
+        {
+            int seciliKlinikId = klinikId.Value;
+            sorgu = sorgu.Where(r => r.KlinikId == seciliKlinikId);
+        }
+
+        if (veterinerHekimId.HasValue && veterinerHekimId.Value > 0)
+        {
+            int seciliHekimId = veterinerHekimId.Value;
+            sorgu = sorgu.Where(r => r.VeterinerHekimId == seciliHekimId);
         }
 
         return await sorgu.OrderByDescending(r => r.BaslangicZamani).ToListAsync();

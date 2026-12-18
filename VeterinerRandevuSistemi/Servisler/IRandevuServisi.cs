@@ -5,6 +5,13 @@ namespace VeterinerRandevuSistemi.Servisler;
 public interface IRandevuServisi
 {
     Task<List<Randevu>> KullaniciyaGoreGetirAsync(string kullaniciId, bool yoneticiMi = false, bool veterinerMi = false);
+    Task<List<Randevu>> KullaniciyaGoreGetirAsync(
+        string kullaniciId,
+        bool yoneticiMi,
+        bool veterinerMi,
+        string? durum,
+        int? klinikId,
+        int? veterinerHekimId);
     Task<Randevu?> IdIleGetirAsync(int id, string kullaniciId, bool yoneticiMi = false, bool veterinerMi = false);
     Task<List<UygunSaatBilgisi>> UygunSaatleriGetirAsync(int hizmetId, DateOnly tarih);
     Task<ServisSonucu<Randevu>> OlusturAsync(

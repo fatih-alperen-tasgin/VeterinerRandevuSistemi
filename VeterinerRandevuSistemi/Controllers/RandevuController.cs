@@ -50,7 +50,7 @@ public class RandevuController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? durum = null)
+    public async Task<IActionResult> Index(string? durum = null, int? klinikId = null, int? hekimId = null)
     {
         string? kullaniciId = OturumKullaniciKimliginiAl();
         if (kullaniciId == null)
@@ -76,13 +76,28 @@ public class RandevuController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        List<Randevu> randevular = await _randevuServisi.KullaniciyaGoreGetirAsync(kullaniciId, yoneticiMi, veterinerMi);
-        if (temizDurum != null)
-        {
-            randevular = randevular
-                .Where(r => string.Equals(r.Durum, temizDurum, StringComparison.Ordinal))
-                .ToList();
-        }
+        List<Klinik> klinikler = await _klinikServisi.TumunuGetirAsync() ?? new List<Klinik>();
+        int? gecerliKlinikId = klinikId.HasValue &&
+                               klinikId.Value > 0 &&
+                               klinikler.Any(k => k.Id == klinikId.Value)
+            ? klinikId.Value
+            : null;
+
+        // Klinik secildiginde hekim listesi yalnizca o klinige ait hekimlerle sinirlanir; baska klinige ait hekimId otomatik bosaltilir.
+        List<VeterinerHekim> hekimler = await _veterinerHekimServisi.TumunuGetirAsync(gecerliKlinikId) ?? new List<VeterinerHekim>();
+        int? gecerliHekimId = hekimId.HasValue &&
+                              hekimId.Value > 0 &&
+                              hekimler.Any(h => h.Id == hekimId.Value)
+            ? hekimId.Value
+            : null;
+
+        List<Randevu> randevular = await _randevuServisi.KullaniciyaGoreGetirAsync(
+            kullaniciId,
+            yoneticiMi,
+            veterinerMi,
+            temizDurum,
+            gecerliKlinikId,
+            gecerliHekimId);
 
         RandevuListeViewModel model = new RandevuListeViewModel
         {
@@ -91,7 +106,11 @@ public class RandevuController : Controller
             UyeMi = uyeMi,
             VeterinerProfiliBagliMi = veterinerProfiliBagliMi,
             SeciliDurum = temizDurum,
+            SeciliKlinikId = gecerliKlinikId,
+            SeciliHekimId = gecerliHekimId,
             DurumSecenekleri = DurumSecenekleriniOlustur(temizDurum),
+            KlinikSecenekleri = KlinikSecenekleriniOlustur(klinikler, gecerliKlinikId),
+            HekimSecenekleri = HekimSecenekleriniOlustur(hekimler, gecerliKlinikId, gecerliHekimId),
             Randevular = randevular
                 .Select(r => ListeSatirinaDonustur(r, yoneticiMi, veterinerMi, uyeMi))
                 .ToList()
@@ -1101,6 +1120,43 @@ public class RandevuController : Controller
             Value = d,
             Text = DurumEtiketiniAl(d),
             Selected = string.Equals(d, seciliDurum, StringComparison.Ordinal)
+        }).ToList();
+    }
+
+    private static List<SelectListItem> KlinikSecenekleriniOlustur(
+        List<Klinik> klinikler,
+        int? seciliKlinikId)
+    {
+        if (klinikler.Count == 0)
+        {
+            return new List<SelectListItem>();
+        }
+
+        return klinikler.Select(k => new SelectListItem
+        {
+            Value = k.Id.ToString(CultureInfo.InvariantCulture),
+            Text = k.Ad,
+            Selected = seciliKlinikId.HasValue && seciliKlinikId.Value == k.Id
+        }).ToList();
+    }
+
+    private static List<SelectListItem> HekimSecenekleriniOlustur(
+        List<VeterinerHekim> hekimler,
+        int? seciliKlinikId,
+        int? seciliHekimId)
+    {
+        if (hekimler.Count == 0)
+        {
+            return new List<SelectListItem>();
+        }
+
+        return hekimler.Select(h => new SelectListItem
+        {
+            Value = h.Id.ToString(CultureInfo.InvariantCulture),
+            Text = !seciliKlinikId.HasValue && h.Klinik != null
+                ? $"{h.AdSoyad} ({h.Klinik.Ad})"
+                : h.AdSoyad,
+            Selected = seciliHekimId.HasValue && seciliHekimId.Value == h.Id
         }).ToList();
     }
 

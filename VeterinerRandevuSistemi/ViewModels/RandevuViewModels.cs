@@ -42,6 +42,8 @@ public class RandevuOlusturViewModel : IValidatableObject
 
     public List<SelectListItem> VeterinerHekimler { get; set; } = new();
 
+    public Dictionary<int, string> HekimUzmanliklari { get; set; } = new();
+
     public IEnumerable<ValidationResult> Validate(ValidationContext dogrulamaBaglami)
     {
         DateOnly bugun = DateOnly.FromDateTime(DateTime.Today);
@@ -132,6 +134,8 @@ public class RandevuDegisiklikTalebiViewModel : IValidatableObject
     public List<SelectListItem> Hizmetler { get; set; } = new();
 
     public List<SelectListItem> VeterinerHekimler { get; set; } = new();
+
+    public Dictionary<int, string> HekimUzmanliklari { get; set; } = new();
 
     public IEnumerable<ValidationResult> Validate(ValidationContext dogrulamaBaglami)
     {
@@ -315,10 +319,11 @@ public class RandevuListeViewModel
 
     public List<RandevuListeSatiriViewModel> Randevular { get; set; } = new();
 
+    public bool KlinikVeHekimFiltresiGosterilsinMi => !VeterinerMi;
+
     public bool AktifFiltreVarMi =>
         !string.IsNullOrWhiteSpace(SeciliDurum) ||
-        SeciliKlinikId.HasValue ||
-        SeciliHekimId.HasValue;
+        (KlinikVeHekimFiltresiGosterilsinMi && (SeciliKlinikId.HasValue || SeciliHekimId.HasValue));
 }
 
 public class RandevuDetayViewModel

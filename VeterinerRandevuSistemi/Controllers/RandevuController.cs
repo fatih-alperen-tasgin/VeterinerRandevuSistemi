@@ -76,20 +76,30 @@ public class RandevuController : Controller
             return RedirectToAction(nameof(Index));
         }
 
-        List<Klinik> klinikler = await _klinikServisi.TumunuGetirAsync() ?? new List<Klinik>();
-        int? gecerliKlinikId = klinikId.HasValue &&
-                               klinikId.Value > 0 &&
-                               klinikler.Any(k => k.Id == klinikId.Value)
-            ? klinikId.Value
-            : null;
+        bool klinikVeHekimFiltresiAcikMi = !veterinerMi;
+        List<Klinik> klinikler = new List<Klinik>();
+        List<VeterinerHekim> hekimler = new List<VeterinerHekim>();
+        int? gecerliKlinikId = null;
+        int? gecerliHekimId = null;
 
-        // Klinik secildiginde hekim listesi yalnizca o klinige ait hekimlerle sinirlanir; baska klinige ait hekimId otomatik bosaltilir.
-        List<VeterinerHekim> hekimler = await _veterinerHekimServisi.TumunuGetirAsync(gecerliKlinikId) ?? new List<VeterinerHekim>();
-        int? gecerliHekimId = hekimId.HasValue &&
-                              hekimId.Value > 0 &&
-                              hekimler.Any(h => h.Id == hekimId.Value)
-            ? hekimId.Value
-            : null;
+        // RolVeteriner yalnizca kendi randevularini gordugu icin klinikId ve hekimId sorgu parametreleri sunucu tarafinda yoksayilir.
+        if (klinikVeHekimFiltresiAcikMi)
+        {
+            klinikler = await _klinikServisi.TumunuGetirAsync() ?? new List<Klinik>();
+            gecerliKlinikId = klinikId.HasValue &&
+                              klinikId.Value > 0 &&
+                              klinikler.Any(k => k.Id == klinikId.Value)
+                ? klinikId.Value
+                : null;
+
+            // Klinik secildiginde hekim listesi yalnizca o klinige ait hekimlerle sinirlanir; baska klinige ait hekimId otomatik bosaltilir.
+            hekimler = await _veterinerHekimServisi.TumunuGetirAsync(gecerliKlinikId) ?? new List<VeterinerHekim>();
+            gecerliHekimId = hekimId.HasValue &&
+                             hekimId.Value > 0 &&
+                             hekimler.Any(h => h.Id == hekimId.Value)
+                ? hekimId.Value
+                : null;
+        }
 
         List<Randevu> randevular = await _randevuServisi.KullaniciyaGoreGetirAsync(
             kullaniciId,
@@ -110,7 +120,7 @@ public class RandevuController : Controller
             SeciliHekimId = gecerliHekimId,
             DurumSecenekleri = DurumSecenekleriniOlustur(temizDurum),
             KlinikSecenekleri = KlinikSecenekleriniOlustur(klinikler, gecerliKlinikId),
-            HekimSecenekleri = HekimSecenekleriniOlustur(hekimler, gecerliKlinikId, gecerliHekimId),
+            HekimSecenekleri = HekimSecenekleriniOlustur(hekimler, gecerliHekimId),
             Randevular = randevular
                 .Select(r => ListeSatirinaDonustur(r, yoneticiMi, veterinerMi, uyeMi))
                 .ToList()
@@ -606,7 +616,8 @@ public class RandevuController : Controller
         var hekimListesi = hekimler.Select(h => new
         {
             id = h.Id,
-            metin = $"{h.AdSoyad} - {h.UzmanlikAlani} ({h.CalismaBaslangic.ToString("HH:mm", CultureInfo.InvariantCulture)} - {h.CalismaBitis.ToString("HH:mm", CultureInfo.InvariantCulture)})"
+            metin = $"{h.AdSoyad} ({h.CalismaBaslangic.ToString("HH:mm", CultureInfo.InvariantCulture)} - {h.CalismaBitis.ToString("HH:mm", CultureInfo.InvariantCulture)})",
+            uzmanlik = h.UzmanlikAlani
         });
 
         return Json(new { hizmetler = hizmetListesi, hekimler = hekimListesi });
@@ -947,25 +958,27 @@ public class RandevuController : Controller
             Selected = h.Id == model.EvcilHayvanId
         }).ToList();
 
-        (List<SelectListItem> klinikler, List<SelectListItem> hizmetler, List<SelectListItem> hekimler) =
+        (List<SelectListItem> klinikler, List<SelectListItem> hizmetler, List<SelectListItem> hekimler, Dictionary<int, string> hekimUzmanliklari) =
             await KlinikVeBagliSecenekleriGetirAsync(model.KlinikId, model.HizmetId, model.VeterinerHekimId);
 
         model.Klinikler = klinikler;
         model.Hizmetler = hizmetler;
         model.VeterinerHekimler = hekimler;
+        model.HekimUzmanliklari = hekimUzmanliklari;
     }
 
     private async Task DegisiklikTalebiSecenekleriniDoldurAsync(RandevuDegisiklikTalebiViewModel model)
     {
-        (List<SelectListItem> klinikler, List<SelectListItem> hizmetler, List<SelectListItem> hekimler) =
+        (List<SelectListItem> klinikler, List<SelectListItem> hizmetler, List<SelectListItem> hekimler, Dictionary<int, string> hekimUzmanliklari) =
             await KlinikVeBagliSecenekleriGetirAsync(model.KlinikId, model.TalepEdilenHizmetId, model.TalepEdilenVeterinerHekimId);
 
         model.Klinikler = klinikler;
         model.Hizmetler = hizmetler;
         model.VeterinerHekimler = hekimler;
+        model.HekimUzmanliklari = hekimUzmanliklari;
     }
 
-    private async Task<(List<SelectListItem> Klinikler, List<SelectListItem> Hizmetler, List<SelectListItem> Hekimler)>
+    private async Task<(List<SelectListItem> Klinikler, List<SelectListItem> Hizmetler, List<SelectListItem> Hekimler, Dictionary<int, string> HekimUzmanliklari)>
         KlinikVeBagliSecenekleriGetirAsync(int seciliKlinikId, int seciliHizmetId, int seciliHekimId)
     {
         List<Klinik> klinikler = await _klinikServisi.TumunuGetirAsync();
@@ -982,7 +995,7 @@ public class RandevuController : Controller
 
         if (!aktifKlinikId.HasValue)
         {
-            return (klinikSecenekleri, new List<SelectListItem>(), new List<SelectListItem>());
+            return (klinikSecenekleri, new List<SelectListItem>(), new List<SelectListItem>(), new Dictionary<int, string>());
         }
 
         List<Hizmet> hizmetler = await _hizmetServisi.TumunuGetirAsync(aktifKlinikId.Value);
@@ -998,11 +1011,15 @@ public class RandevuController : Controller
         List<SelectListItem> hekimSecenekleri = hekimler.Select(h => new SelectListItem
         {
             Value = h.Id.ToString(CultureInfo.InvariantCulture),
-            Text = $"{h.AdSoyad} - {h.UzmanlikAlani} ({h.CalismaBaslangic.ToString("HH:mm", CultureInfo.InvariantCulture)} - {h.CalismaBitis.ToString("HH:mm", CultureInfo.InvariantCulture)})",
+            Text = $"{h.AdSoyad} ({h.CalismaBaslangic.ToString("HH:mm", CultureInfo.InvariantCulture)} - {h.CalismaBitis.ToString("HH:mm", CultureInfo.InvariantCulture)})",
             Selected = h.Id == seciliHekimId
         }).ToList();
 
-        return (klinikSecenekleri, hizmetSecenekleri, hekimSecenekleri);
+        Dictionary<int, string> hekimUzmanliklari = hekimler
+            .Where(h => !string.IsNullOrWhiteSpace(h.UzmanlikAlani))
+            .ToDictionary(h => h.Id, h => h.UzmanlikAlani.Trim());
+
+        return (klinikSecenekleri, hizmetSecenekleri, hekimSecenekleri, hekimUzmanliklari);
     }
 
     private static void MevcutRandevuOzetiniDoldur(RandevuDegisiklikTalebiViewModel model, Randevu mevcut)
@@ -1142,7 +1159,6 @@ public class RandevuController : Controller
 
     private static List<SelectListItem> HekimSecenekleriniOlustur(
         List<VeterinerHekim> hekimler,
-        int? seciliKlinikId,
         int? seciliHekimId)
     {
         if (hekimler.Count == 0)
@@ -1150,12 +1166,11 @@ public class RandevuController : Controller
             return new List<SelectListItem>();
         }
 
+        // Uzun klinik adlarinin dropdown kutusunu sikistirmamasi icin hekim secenekleri yalnizca AdSoyad ile gosterilir.
         return hekimler.Select(h => new SelectListItem
         {
             Value = h.Id.ToString(CultureInfo.InvariantCulture),
-            Text = !seciliKlinikId.HasValue && h.Klinik != null
-                ? $"{h.AdSoyad} ({h.Klinik.Ad})"
-                : h.AdSoyad,
+            Text = h.AdSoyad,
             Selected = seciliHekimId.HasValue && seciliHekimId.Value == h.Id
         }).ToList();
     }

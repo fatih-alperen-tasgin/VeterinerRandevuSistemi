@@ -53,9 +53,25 @@
                         </div>
                         <div class="col-md-6">
                             <label asp-for="VeterinerHekimId" class="form-label"></label>
-                            <select asp-for="VeterinerHekimId" asp-items="Model.VeterinerHekimler" class="form-select">
+                            <select asp-for="VeterinerHekimId"
+                                    class="form-select"
+                                    data-vrs-hekim-uzmanlik-hedef="hekimUzmanlikBilgi"
+                                    aria-describedby="hekimUzmanlikBilgi">
                                 <option value="">Veteriner hekim seçiniz...</option>
+                                @foreach (SelectListItem hekim in Model.VeterinerHekimler)
+                                {
+                                    string? uzmanlik = int.TryParse(hekim.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int hekimId) &&
+                                                       Model.HekimUzmanliklari.TryGetValue(hekimId, out string? bulunanUzmanlik)
+                                        ? bulunanUzmanlik
+                                        : null;
+                                    <option value="@hekim.Value"
+                                            data-uzmanlik="@uzmanlik"
+                                            selected="@(hekim.Selected ? "selected" : null)">
+                                        @hekim.Text
+                                    </option>
+                                }
                             </select>
+                            <div id="hekimUzmanlikBilgi" class="form-text" aria-live="polite">Seçili hekimin uzmanlık alanı burada görünür.</div>
                             <span asp-validation-for="VeterinerHekimId" class="text-danger small"></span>
                         </div>
                     </div>
@@ -117,6 +133,9 @@
                     var secenek = document.createElement('option');
                     secenek.value = String(oge.id);
                     secenek.textContent = oge.metin;
+                    if (oge.uzmanlik) {
+                        secenek.setAttribute('data-uzmanlik', oge.uzmanlik);
+                    }
                     secimElemani.appendChild(secenek);
                 });
             }
@@ -140,6 +159,7 @@
                 if (!klinikId) {
                     secenekleriDoldur(hizmetSecim, 'Hizmet seçiniz...', []);
                     secenekleriDoldur(hekimSecim, 'Veteriner hekim seçiniz...', []);
+                    hekimSecim.dispatchEvent(new Event('vrs-hekim-guncellendi'));
                     mesajGoster('Uygun saatleri görmek için önce klinik, hizmet ve tarih seçiniz.');
                     return;
                 }
@@ -151,6 +171,7 @@
                     var veri = await yanit.json();
                     secenekleriDoldur(hizmetSecim, 'Hizmet seçiniz...', veri.hizmetler || []);
                     secenekleriDoldur(hekimSecim, 'Veteriner hekim seçiniz...', veri.hekimler || []);
+                    hekimSecim.dispatchEvent(new Event('vrs-hekim-guncellendi'));
                     mesajGoster('Uygun saatleri görmek için hizmet ve tarih seçiniz.');
                 } catch (hata) {
                     mesajGoster('Klinik seçenekleri yüklenirken bir hata oluştu.');
@@ -195,6 +216,7 @@
                         buton.textContent = slot.baslangicSaati + ' - ' + slot.bitisSaati + ' (' + slot.hekimAdSoyad + ')';
                         buton.addEventListener('click', function () {
                             hekimSecim.value = String(slot.veterinerHekimId);
+                            hekimSecim.dispatchEvent(new Event('vrs-hekim-guncellendi'));
                             saatGirdi.value = slot.baslangicSaati;
                             butonDurumunuGuncelle(buton);
                         });

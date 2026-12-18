@@ -43,31 +43,55 @@
 <form asp-action="Index" method="get" class="card vrs-filtre-kart mb-4" aria-label="Randevu filtreleme">
     <div class="card-body">
         <div class="row g-3 align-items-end">
-            <div class="col-sm-6 col-lg-3">
-                <label for="durum" class="form-label">Durum</label>
-                <select id="durum" name="durum" class="form-select" asp-items="Model.DurumSecenekleri">
-                    <option value="">Tüm Durumlar</option>
-                </select>
-            </div>
-            <div class="col-sm-6 col-lg-3">
-                <label for="klinikId" class="form-label">Klinik</label>
-                <select id="klinikId" name="klinikId" class="form-select" asp-items="Model.KlinikSecenekleri" data-vrs-randevu-klinik-filtre>
-                    <option value="">Tüm Klinikler</option>
-                </select>
-            </div>
-            <div class="col-sm-6 col-lg-3">
-                <label for="hekimId" class="form-label">Veteriner Hekim</label>
-                <select id="hekimId" name="hekimId" class="form-select" asp-items="Model.HekimSecenekleri">
-                    <option value="">Tüm Hekimler</option>
-                </select>
-            </div>
-            <div class="col-sm-6 col-lg-3 d-flex flex-wrap gap-2 justify-content-lg-end">
-                <button type="submit" class="btn btn-outline-primary">Filtrele</button>
-                @if (Model.AktifFiltreVarMi)
-                {
-                    <a asp-action="Index" class="btn btn-outline-secondary">Temizle</a>
-                }
-            </div>
+            @if (Model.KlinikVeHekimFiltresiGosterilsinMi)
+            {
+                <div class="col-sm-6 col-lg-3">
+                    <label for="durum" class="form-label">Durum</label>
+                    <select id="durum" name="durum" class="form-select w-100 text-truncate" asp-items="Model.DurumSecenekleri">
+                        <option value="">Tüm Durumlar</option>
+                    </select>
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                    <label for="klinikId" class="form-label">Klinik</label>
+                    <select id="klinikId" name="klinikId" class="form-select w-100 text-truncate" asp-items="Model.KlinikSecenekleri" data-vrs-randevu-klinik-filtre>
+                        <option value="">Tüm Klinikler</option>
+                    </select>
+                </div>
+                <div class="col-sm-6 col-lg-3">
+                    <label for="hekimId" class="form-label">Veteriner Hekim</label>
+                    <select id="hekimId"
+                            name="hekimId"
+                            class="form-select w-100 text-truncate"
+                            asp-items="Model.HekimSecenekleri"
+                            aria-label="Veteriner hekime göre filtrele"
+                            title="Veteriner hekime göre filtrele">
+                        <option value="">Tüm Hekimler</option>
+                    </select>
+                </div>
+                <div class="col-sm-6 col-lg-3 d-flex flex-wrap gap-2 justify-content-lg-end">
+                    <button type="submit" class="btn btn-outline-primary">Filtrele</button>
+                    @if (Model.AktifFiltreVarMi)
+                    {
+                        <a asp-action="Index" class="btn btn-outline-secondary">Temizle</a>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="col-sm-7 col-md-5 col-lg-4">
+                    <label for="durum" class="form-label">Duruma Göre Filtrele</label>
+                    <select id="durum" name="durum" class="form-select w-100 text-truncate" asp-items="Model.DurumSecenekleri">
+                        <option value="">Tüm Durumlar</option>
+                    </select>
+                </div>
+                <div class="col-auto d-flex flex-wrap gap-2">
+                    <button type="submit" class="btn btn-outline-primary">Filtrele</button>
+                    @if (Model.AktifFiltreVarMi)
+                    {
+                        <a asp-action="Index" class="btn btn-outline-secondary">Temizle</a>
+                    }
+                </div>
+            }
         </div>
     </div>
 </form>

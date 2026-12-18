@@ -1,9 +1,14 @@
-﻿@{
+﻿@using VeterinerRandevuSistemi.Servisler
+@inject IKullaniciGorunenAdServisi KullaniciGorunenAdServisi
+@{
     ViewData["Title"] = "Ana Sayfa";
     bool girisYapildiMi = User.Identity?.IsAuthenticated == true;
     bool yoneticiMi = girisYapildiMi && User.IsInRole(VeriBaslatici.RolAdmin);
     bool veterinerMi = girisYapildiMi && User.IsInRole(VeriBaslatici.RolVeteriner);
     bool uyeMi = girisYapildiMi && User.IsInRole(VeriBaslatici.RolUye);
+    string gorunenAd = girisYapildiMi
+        ? await KullaniciGorunenAdServisi.GorunenAdGetirAsync(User)
+        : string.Empty;
 }
 
 <section class="vrs-hero p-4 p-md-5 mb-4">
@@ -15,6 +20,20 @@
                 Evcil dostlarınızın muayene, aşı ve bakım süreçlerini tek yerden yönetin.
                 Uygun veteriner hekim saatlerini anında görün, çakışmasız randevu oluşturun ve aşı takvimini düzenli takip edin.
             </p>
+        </div>
+        <div class="col-lg-3 d-none d-lg-flex justify-content-lg-end" aria-hidden="true">
+            <div class="vrs-hero-amblem">
+                <svg width="116" height="116" viewBox="0 0 120 120" fill="none">
+                    <circle cx="60" cy="60" r="52" stroke="#0f766e" stroke-opacity="0.22" stroke-width="2" stroke-dasharray="6 6" />
+                    <path d="M60 18L28 31v25c0 20.5 13.6 38.2 32 44.5 18.4-6.3 32-24 32-44.5V31L60 18z"
+                          fill="#f0fdfa" stroke="#0f766e" stroke-width="2.4" stroke-linejoin="round" />
+                    <circle cx="46" cy="52" r="5.2" fill="#0f4c44" />
+                    <circle cx="60" cy="45" r="5.2" fill="#0f4c44" />
+                    <circle cx="74" cy="52" r="5.2" fill="#0f4c44" />
+                    <path d="M47 70c0-6.8 5.8-11.2 13-11.2s13 4.4 13 11.2c0 5.6-4.2 9.2-8.2 9.2-2 0-3.2-.8-4.8-.8s-2.8.8-4.8.8c-4 0-8.2-3.6-8.2-9.2z"
+                          fill="#0f766e" />
+                </svg>
+            </div>
         </div>
     </div>
 
@@ -29,7 +48,7 @@
     {
         <div class="vrs-karsilama-bandi d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
             <div>
-                <div class="fw-semibold mb-1">Hoş geldiniz, @User.Identity?.Name</div>
+                <div class="fw-semibold mb-1">Hoş geldiniz, @gorunenAd</div>
                 <div class="text-muted small">
                     @if (yoneticiMi)
                     {
@@ -42,6 +61,26 @@
                     else if (uyeMi)
                     {
                         <span>Üye hesabıyla evcil hayvanlarınızı ekleyebilir, aşı kayıtlarını inceleyebilir ve randevu alabilirsiniz.</span>
+                    }
+                </div>
+                <div class="vrs-karsilama-rozetler mt-2">
+                    @if (yoneticiMi)
+                    {
+                        <span class="vrs-karsilama-rozet">Klinik &amp; Hekim Yönetimi</span>
+                        <span class="vrs-karsilama-rozet">Aşı &amp; Randevu Takibi</span>
+                        <span class="vrs-karsilama-rozet">Yönetici Asistanı</span>
+                    }
+                    else if (veterinerMi)
+                    {
+                        <span class="vrs-karsilama-rozet">Atanan Randevular</span>
+                        <span class="vrs-karsilama-rozet">Onay &amp; Muayene Notları</span>
+                        <span class="vrs-karsilama-rozet">Çalışma Takvimi</span>
+                    }
+                    else if (uyeMi)
+                    {
+                        <span class="vrs-karsilama-rozet">Evcil Hayvan Profilleri</span>
+                        <span class="vrs-karsilama-rozet">Aşı Takvimi</span>
+                        <span class="vrs-karsilama-rozet">Çakışmasız Randevu</span>
                     }
                 </div>
             </div>

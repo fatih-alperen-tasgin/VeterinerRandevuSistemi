@@ -137,6 +137,10 @@ button:focus-visible,
 }
 
 /* Ust Gezinme Cubugu Kapsamsiz TagHelper Kurallari */
+.vrs-navbar {
+  background: linear-gradient(135deg, #0f4c44 0%, #0b3b35 100%);
+}
+
 .vrs-navbar .vrs-marka {
   white-space: nowrap;
   flex-shrink: 0;
@@ -168,12 +172,69 @@ button:focus-visible,
   font-weight: 600;
 }
 
+/* TagHelper <a> olarak üretilen kullanıcı kartının varsayılan bağlantı rengine dönmesini engelle */
+.vrs-navbar .vrs-kullanici-kart,
+.vrs-navbar .vrs-kullanici-kart:link,
+.vrs-navbar .vrs-kullanici-kart:visited {
+  min-width: 0;
+  max-width: 100%;
+  background-color: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  padding: 0.22rem 0.65rem 0.22rem 0.3rem;
+  color: #ffffff;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.vrs-navbar .vrs-kullanici-kart:hover,
+.vrs-navbar .vrs-kullanici-kart:focus-visible,
+.vrs-navbar .vrs-kullanici-kart.active {
+  background-color: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.55);
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.vrs-navbar .vrs-kullanici-ad {
+  color: #ffffff;
+}
+
+.vrs-navbar .vrs-rol-rozet-admin {
+  background-color: #fef3c7;
+  color: #78350f;
+}
+
+.vrs-navbar .vrs-rol-rozet-veteriner {
+  background-color: #dcfce7;
+  color: #14532d;
+}
+
+.vrs-navbar .vrs-rol-rozet-uye {
+  background-color: #e0f2fe;
+  color: #0c4a6e;
+}
+
 .vrs-navbar .vrs-giris-buton,
 .vrs-navbar .vrs-kayit-buton,
 .vrs-navbar .vrs-cikis-buton {
   white-space: nowrap;
   flex-shrink: 0;
   line-height: 1.2;
+}
+
+.vrs-navbar .vrs-cikis-buton {
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  font-weight: 500;
+}
+
+.vrs-navbar .vrs-cikis-buton:hover,
+.vrs-navbar .vrs-cikis-buton:focus-visible {
+  background-color: #ffffff;
+  border-color: #ffffff;
+  color: #0f4c44;
 }
 
 @media (min-width: 1200px) and (max-width: 1399.98px) {
@@ -406,7 +467,25 @@ button:focus-visible,
 .form-select {
   border-color: var(--vrs-kenar-koyu);
   border-radius: var(--vrs-yaricap-sm);
+}
+
+.form-control {
   padding: 0.5rem 0.75rem;
+}
+
+.form-select {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  padding: 0.5rem 2.5rem 0.5rem 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.row > [class*="col"],
+.d-flex > .form-select {
+  min-width: 0;
 }
 
 .form-control:focus,
@@ -521,16 +600,45 @@ button:focus-visible,
 }
 
 .vrs-bos-ikon {
-  width: 3.5rem;
-  height: 3.5rem;
+  width: 3.75rem;
+  height: 3.75rem;
   margin-inline: auto;
   border-radius: 999px;
-  background-color: var(--vrs-yuzey-ikincil);
-  border: 1px solid var(--vrs-kenar);
-  color: var(--vrs-metin-soluk);
+  background-color: var(--vrs-ana-acik);
+  border: 1px solid var(--vrs-ana-kenar);
+  color: var(--vrs-ana-koyu);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.vrs-hero-amblem {
+  width: 8.5rem;
+  height: 8.5rem;
+  border-radius: 999px;
+  background: radial-gradient(circle at 30% 30%, rgba(153, 246, 228, 0.35), rgba(240, 253, 250, 0.85));
+  border: 1px solid rgba(15, 118, 110, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vrs-karsilama-rozetler {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.vrs-karsilama-rozet {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.62rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--vrs-ana-koyu);
+  background-color: var(--vrs-ana-acik);
+  border: 1px solid var(--vrs-ana-kenar);
 }
 
 .vrs-islem-grubu {
@@ -755,4 +863,34 @@ button:focus-visible,
 .vrs-asistan-odak-hedef:focus:not(:focus-visible) {
   outline: none;
   box-shadow: 0 0 0 0.2rem rgba(13, 148, 136, 0.2);
+}
+
+/* Parola Göster / Gizle Kapsayıcısı */
+.vrs-sifre-kapsayici {
+  flex-wrap: nowrap;
+}
+
+.vrs-sifre-kapsayici .form-control {
+  min-width: 0;
+}
+
+/* Odak halkasının bitişik öğenin altında kesilmemesi için z-index yükseltilir */
+.vrs-sifre-kapsayici .form-control:focus,
+.vrs-sifre-kapsayici .vrs-sifre-buton:focus-visible {
+  z-index: 3;
+}
+
+.vrs-sifre-buton {
+  min-width: 4.5rem;
+  white-space: nowrap;
+  border-color: var(--vrs-kenar-koyu);
+  color: var(--vrs-metin-ikincil);
+  background-color: var(--vrs-yuzey-ikincil);
+}
+
+.vrs-sifre-buton:hover,
+.vrs-sifre-buton:focus-visible {
+  background-color: var(--vrs-ana-acik);
+  border-color: var(--vrs-ana);
+  color: var(--vrs-ana-koyu);
 }

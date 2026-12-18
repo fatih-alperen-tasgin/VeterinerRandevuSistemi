@@ -3,7 +3,7 @@
 }
 
 <div class="row justify-content-center">
-    <div class="col-lg-8">
+    <div class="col-lg-10">
         <div class="vrs-sayfa-baslik">
             <div>
                 <h1 class="h3 mb-1">@ViewData["Title"]</h1>
@@ -14,15 +14,64 @@
 
         <div class="card vrs-kart">
             <div class="card-body p-4">
-                <h2 class="h5 mb-2">Toplanan ve Saklanan Bilgiler</h2>
-                <p class="text-muted mb-4">
-                    Sistemde yalnızca hesap doğrulama bilgileri, evcil hayvan profilleri, aşı kayıtları ve randevu süreçlerinin yürütülmesi için gerekli bilgiler saklanır.
-                </p>
+                <div class="row g-4">
+                    <div class="col-md-6">
+                        <section class="h-100 p-3 border rounded-3">
+                            <h2 class="h5 mb-2">Toplanan ve Saklanan Bilgiler</h2>
+                            <p class="text-muted mb-0">
+                                Sistemde yalnızca hesap doğrulama bilgileri, ad soyad, evcil hayvan profilleri, aşı kayıtları ve randevu süreçlerinin yürütülmesi için gerekli bilgiler saklanır.
+                            </p>
+                        </section>
+                    </div>
 
-                <h2 class="h5 mb-2">Yetkilendirme ve Veri Erişimi</h2>
-                <p class="text-muted mb-0">
-                    Kayıtlara erişim rol bazlı yetkilendirme kurallarıyla sınırlandırılmıştır. Üyeler yalnızca kendi evcil hayvanlarına ait kayıtları, veteriner hekimler ise kendilerine atanan randevuları görüntüleyebilir.
-                </p>
+                    <div class="col-md-6">
+                        <section class="h-100 p-3 border rounded-3">
+                            <h2 class="h5 mb-2">Yetkilendirme ve Veri Erişimi</h2>
+                            <p class="text-muted mb-0">
+                                Kayıtlara erişim rol bazlı yetkilendirme kurallarıyla sınırlandırılmıştır. Üyeler yalnızca kendi evcil hayvan ve randevu kayıtlarını, veteriner hekimler ise kendilerine atanan randevuları görüntüleyebilir.
+                            </p>
+                        </section>
+                    </div>
+
+                    <div class="col-md-6">
+                        <section class="h-100 p-3 border rounded-3">
+                            <h2 class="h5 mb-2">Parola ve Hesap Güvenliği</h2>
+                            <p class="text-muted mb-0">
+                                Parolalar ASP.NET Core Identity ile tek yönlü olarak hashlenerek saklanır; düz metin tutulmaz. Şifre sıfırlama işlemleri tek kullanımlık ve süre sınırlı jetonlarla yürütülür, parola ve sıfırlama jetonları uygulama kayıtlarına (loglara) yazılmaz.
+                            </p>
+                        </section>
+                    </div>
+
+                    <div class="col-md-6">
+                        <section class="h-100 p-3 border rounded-3">
+                            <h2 class="h5 mb-2">Çerezler ve Oturum Yönetimi</h2>
+                            <p class="text-muted mb-0">
+                                Sistemde yalnızca oturumun sürdürülmesi ve form güvenliğinin sağlanması (CSRF / anti-forgery) için zorunlu teknik çerezler kullanılır. Üçüncü taraf takip, analiz veya reklam çerezi kullanılmaz.
+                            </p>
+                        </section>
+                    </div>
+
+                    <div class="col-md-6">
+                        <section class="h-100 p-3 border rounded-3">
+                            <h2 class="h5 mb-2">Veri Paylaşımı ve E-posta Gönderimi</h2>
+                            <p class="text-muted mb-0">
+                                Kullanıcı verileri üçüncü taraflarla ticari amaçla paylaşılmaz. E-posta gönderimi (SMTP) isteğe bağlıdır; yapılandırılmadığı geliştirme ortamında şifre sıfırlama bildirimleri dışarıya çıkmadan yalnızca yerel test modunda gösterilir.
+                            </p>
+                        </section>
+                    </div>
+
+                    <div class="col-md-6">
+                        <section class="h-100 p-3 border rounded-3">
+                            <h2 class="h5 mb-2">Kullanıcı Hakları ve Kayıt Yönetimi</h2>
+                            <p class="text-muted mb-0">
+                                Üyeler kendi evcil hayvan ve randevu kayıtlarını diledikleri zaman görüntüleyebilir ve güncelleyebilir. Hesap veya veri silme talepleri için klinik yönetimiyle iletişime geçebilirsiniz.
+                            </p>
+                        </section>
+                    </div>
+                </div>
+
+                <hr class="my-4" />
+                <p class="text-muted small mb-0 text-end">Son güncelleme: Aralık 2026</p>
             </div>
         </div>
     </div>

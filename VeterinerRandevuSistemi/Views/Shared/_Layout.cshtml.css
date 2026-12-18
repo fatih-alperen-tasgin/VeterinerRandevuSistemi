@@ -5,7 +5,7 @@
 }
 
 .vrs-navbar {
-  background: linear-gradient(135deg, #0f766e 0%, #115e59 100%);
+  background: linear-gradient(135deg, #0f4c44 0%, #0b3b35 100%);
   border-bottom: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.08);
   padding-top: 0.6rem;
@@ -86,6 +86,14 @@
   padding: 0.22rem 0.65rem 0.22rem 0.3rem;
   color: #ffffff;
   max-width: 100%;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.vrs-kullanici-kart:hover,
+.vrs-kullanici-kart.active {
+  background-color: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.45);
+  color: #ffffff;
 }
 
 .vrs-kullanici-ad {
@@ -107,18 +115,18 @@
 }
 
 .vrs-rol-rozet-admin {
-  background-color: #fee2e2;
-  color: #991b1b;
+  background-color: #fef3c7;
+  color: #78350f;
 }
 
 .vrs-rol-rozet-veteriner {
-  background-color: #e0f2fe;
-  color: #075985;
+  background-color: #dcfce7;
+  color: #14532d;
 }
 
 .vrs-rol-rozet-uye {
-  background-color: #dcfce7;
-  color: #166534;
+  background-color: #e0f2fe;
+  color: #0c4a6e;
 }
 
 .vrs-cikis-buton,
@@ -132,15 +140,16 @@
 }
 
 .vrs-cikis-buton {
-  border-color: rgba(255, 255, 255, 0.55);
-  background-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.72);
+  background-color: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
   font-weight: 500;
 }
 
 .vrs-cikis-buton:hover {
   background-color: #ffffff;
   border-color: #ffffff;
-  color: #115e59;
+  color: #0f4c44;
 }
 
 .vrs-kayit-buton {

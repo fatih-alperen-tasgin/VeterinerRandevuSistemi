@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Veteriner Randevu Sistemi">
+  <rect width="64" height="64" rx="14" fill="#0f4c44" />
+  <path d="M32 10L16 17v13c0 10.6 6.8 19.8 16 23 9.2-3.2 16-12.4 16-23V17L32 10z"
+        fill="none" stroke="#99f6e4" stroke-width="3" stroke-linejoin="round" />
+  <circle cx="25" cy="27" r="2.8" fill="#ffffff" />
+  <circle cx="32" cy="23.5" r="2.8" fill="#ffffff" />
+  <circle cx="39" cy="27" r="2.8" fill="#ffffff" />
+  <path d="M25.5 36.2c0-3.4 2.9-5.7 6.5-5.7s6.5 2.3 6.5 5.7c0 2.9-2.2 4.8-4.2 4.8-1 0-1.6-.4-2.3-.4s-1.3.4-2.3.4c-2 0-4.2-1.9-4.2-4.8z"
+        fill="#ffffff" />
+</svg>
